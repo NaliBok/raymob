@@ -50,6 +50,7 @@ typedef struct Game {
     bool joystickActive;
 
     uint32_t worldSeed;
+    float userZoom;
     float worldTime;
     float saveTimer;
     bool inDungeon;
