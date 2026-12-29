@@ -448,15 +448,6 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
 void CombatDrawWorld(const CombatState *combat)
 {
     int i;
-    const int width = GetScreenWidth();
-    const int height = GetScreenHeight();
-    const float radius = clampf((float)width * 0.045f, 27.0f, 42.0f);
-    const Vector2 attack = {(float)width - radius * 1.55f,
-                            (float)height - radius * 2.0f};
-    const Vector2 dodge = {(float)width - radius * 3.25f,
-                           (float)height - radius * 1.15f};
-    const Vector2 ability = {(float)width - radius * 1.55f,
-                             (float)height - radius * 4.0f};
 
     if (combat == NULL) return;
 
