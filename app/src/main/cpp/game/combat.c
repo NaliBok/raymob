@@ -269,8 +269,8 @@ void CombatInit(CombatState *combat, Vector2 spawn)
     spawnEnemyGroup(combat, spawn, false);
 }
 
-void CombatSpawnChunkEncounter(CombatState *combat, Vector2 spawn,
-                               int biome, uint32_t seed)
+void CombatSpawnChunkEncounter(CombatState *combat, Vector2 playerPosition,
+                               Vector2 spawn, int biome, uint32_t seed)
 {
     static const Vector2 offsets[5] = {
         {-44.0f, -22.0f}, {-12.0f, -48.0f}, {34.0f, -28.0f},
@@ -282,7 +282,20 @@ void CombatSpawnChunkEncounter(CombatState *combat, Vector2 spawn,
 
     if (combat == NULL) return;
     for (i = 0; i < combat->enemyCount; ++i) {
-        if (combat->enemies[i].alive) ++living;
+        GameEnemy *enemy = &combat->enemies[i];
+        if (enemy->alive &&
+            distanceSquared(enemy->position, playerPosition) > 3456.0f * 3456.0f) {
+            enemy->alive = false;
+        }
+        if (enemy->alive) ++living;
+    }
+    for (i = 0; i < GAME_MAX_LOOT; ++i) {
+        GameLoot *loot = &combat->loot[i];
+        if (loot->active &&
+            distanceSquared(loot->position, playerPosition) >
+            3456.0f * 3456.0f) {
+            loot->active = false;
+        }
     }
     if (living > 0) return;
 
