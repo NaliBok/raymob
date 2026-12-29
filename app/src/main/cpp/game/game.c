@@ -23,7 +23,7 @@ static void generateDungeon(Game *game);
 static void generateProps(Game *game);
 static int chunkForPosition(float worldPosition);
 static void loadOutdoorWorld(Game *game);
-static void updateOutdoorWorld(Game *game);
+static bool updateOutdoorWorld(Game *game);
 static void addWorldLandmarks(Game *game);
 static void addProp(Game *game, GamePropType type, Vector2 position);
 static void updateFog(Game *game);
@@ -388,7 +388,7 @@ static void loadOutdoorWorld(Game *game)
     generateProps(game);
 }
 
-static void updateOutdoorWorld(Game *game)
+static bool updateOutdoorWorld(Game *game)
 {
     const int chunkX = chunkForPosition(game->playerPosition.x);
     const int chunkY = chunkForPosition(game->playerPosition.y);
@@ -397,7 +397,9 @@ static void updateOutdoorWorld(Game *game)
         game->propCount = 0;
         addWorldLandmarks(game);
         generateProps(game);
+        return true;
     }
+    return false;
 }
 
 static void carveRoom(Game *game, int left, int top, int right, int bottom)
@@ -1225,7 +1227,38 @@ void GameUpdate(Game *game, float deltaTime)
         game->playerPosition.y = nextPosition.y;
     }
 
-    if (!game->inDungeon) updateOutdoorWorld(game);
+    if (!game->inDungeon && updateOutdoorWorld(game)) {
+        static const Vector2 spawnOffsets[5] = {
+            {24.0f, 24.0f}, {12.0f, 24.0f}, {36.0f, 24.0f},
+            {24.0f, 12.0f}, {24.0f, 36.0f}
+        };
+        const int chunkX = chunkForPosition(game->playerPosition.x);
+        const int chunkY = chunkForPosition(game->playerPosition.y);
+        Vector2 spawn = {
+            (float)chunkX * WORLD_CHUNK_TILES * GAME_TILE_SIZE +
+                24.0f * GAME_TILE_SIZE,
+            (float)chunkY * WORLD_CHUNK_TILES * GAME_TILE_SIZE +
+                24.0f * GAME_TILE_SIZE
+        };
+        int candidate;
+
+        for (candidate = 0; candidate < 5; ++candidate) {
+            Vector2 test = {
+                ((float)chunkX * WORLD_CHUNK_TILES + spawnOffsets[candidate].x) *
+                    GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
+                ((float)chunkY * WORLD_CHUNK_TILES + spawnOffsets[candidate].y) *
+                    GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
+            };
+            if (!collidesAt(game, test)) {
+                spawn = test;
+                break;
+            }
+        }
+
+        CombatSpawnChunkEncounter(&game->combat, spawn,
+            (int)WorldGetBiome(&game->world, chunkX, chunkY),
+            WorldChunkSeed(&game->world, chunkX, chunkY));
+    }
 
     if (!game->character.inventoryOpen) {
         previousEnemyCount = game->combat.enemyCount;
