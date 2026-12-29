@@ -40,6 +40,8 @@ static const Color COLOR_UI = {218, 218, 205, 255};
 static const Color COLOR_UI_DARK = {20, 23, 21, 220};
 static const Color COLOR_UI_LINE = {117, 126, 113, 190};
 
+static float clampFloat(float value, float minValue, float maxValue);
+
 typedef struct GameSaveData {
     uint32_t magic;
     float playerX;
