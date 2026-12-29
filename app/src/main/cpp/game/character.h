@@ -6,6 +6,13 @@
 #define CHARACTER_INVENTORY_SIZE 16
 #define CHARACTER_EQUIPMENT_SLOTS 4
 
+typedef enum CharacterWeaponType {
+    CHARACTER_WEAPON_SWORD = 0,
+    CHARACTER_WEAPON_BOW,
+    CHARACTER_WEAPON_STAFF,
+    CHARACTER_WEAPON_AXE
+} CharacterWeaponType;
+
 typedef enum CharacterEquipmentSlot {
     EQUIPMENT_WEAPON = 0,
     EQUIPMENT_ARMOR,
@@ -20,6 +27,7 @@ typedef struct CharacterItem {
     int agility;
     int intellect;
     int quantity;
+    CharacterWeaponType weaponType;
     int healAmount;
     bool equippable;
 } CharacterItem;
@@ -43,5 +51,6 @@ int CharacterAgility(const Character *character);
 int CharacterIntellect(const Character *character);
 float CharacterMoveSpeed(const Character *character);
 float CharacterAttackDamage(const Character *character);
+CharacterWeaponType CharacterAttackMode(const Character *character);
 
 #endif
