@@ -7,6 +7,7 @@
 #define PLAYER_ATTACK_RANGE 76.0f
 #define PLAYER_ATTACK_RATE 0.34f
 #define ENEMY_SPEED 62.0f
+#define ENEMY_PROJECTILE_SPEED 245.0f
 
 static float clampf(float value, float low, float high)
 {
@@ -60,7 +61,7 @@ static int findFreeProjectile(CombatState *combat)
 
 static void spawnProjectile(CombatState *combat, Vector2 origin,
                             Vector2 direction, float speed,
-                            float damage, float life)
+                            float damage, float life, bool hostile)
 {
     const int slot = findFreeProjectile(combat);
     GameProjectile *projectile;
@@ -72,6 +73,7 @@ static void spawnProjectile(CombatState *combat, Vector2 origin,
     projectile->velocity = (Vector2){direction.x * speed, direction.y * speed};
     projectile->life = life;
     projectile->damage = damage;
+    projectile->hostile = hostile;
     projectile->active = true;
     ++combat->activeProjectiles;
 }
@@ -108,7 +110,8 @@ static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
     }
 }
 
-static void spawnEnemyGroup(CombatState *combat, Vector2 center)
+static void spawnEnemyGroup(CombatState *combat, Vector2 center,
+                             bool dungeonEncounter)
 {
     static const Vector2 offsets[7] = {
         {-42.0f, -24.0f}, {-12.0f, -42.0f}, {24.0f, -27.0f},
@@ -125,10 +128,18 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center)
             center.y + offsets[i].y
         };
         enemy->velocity = (Vector2){0.0f, 0.0f};
-        enemy->hp = 42.0f;
-        enemy->attackCooldown = 0.5f + (float)i * 0.13f;
+        enemy->type = !dungeonEncounter ? ENEMY_GOBLIN :
+                      (i < 5 ? ENEMY_SKELETON : ENEMY_BRUTE);
+        enemy->hp = enemy->type == ENEMY_GOBLIN ? 42.0f :
+                    enemy->type == ENEMY_SKELETON ? 34.0f : 88.0f;
+        enemy->attackCooldown = 0.6f + (float)i * 0.17f;
         enemy->hitFlash = 0.0f;
-        enemy->radius = 12.0f;
+        enemy->radius = enemy->type == ENEMY_BRUTE ? 16.0f : 12.0f;
+        enemy->attackRange = enemy->type == ENEMY_SKELETON ? 230.0f : 31.0f;
+        enemy->moveSpeed = enemy->type == ENEMY_BRUTE ? 43.0f :
+                           enemy->type == ENEMY_SKELETON ? 48.0f : ENEMY_SPEED;
+        enemy->attackDamage = enemy->type == ENEMY_BRUTE ? 16.0f :
+                              enemy->type == ENEMY_SKELETON ? 7.0f : 9.0f;
         enemy->alive = true;
     }
 }
@@ -151,7 +162,7 @@ static void performAttack(CombatState *combat, Vector2 playerPosition, float dam
     spawnProjectile(combat,
         (Vector2){playerPosition.x + direction.x * 17.0f,
                   playerPosition.y - 5.0f + direction.y * 17.0f},
-        direction, 470.0f, damage, 1.15f);
+        direction, 470.0f, damage, 1.15f, false);
 }
 
 static void performAbility(CombatState *combat, Vector2 playerPosition, float damage)
@@ -163,7 +174,7 @@ static void performAbility(CombatState *combat, Vector2 playerPosition, float da
         const float angle = (2.0f * PI_F * (float)i) / (float)count;
         const Vector2 direction = {cosf(angle), sinf(angle)};
         spawnProjectile(combat, playerPosition, direction,
-                        330.0f, damage * 1.35f, 1.0f);
+                        330.0f, damage * 1.35f, 1.0f, false);
     }
 
     combat->abilityTimer = 0.18f;
@@ -177,7 +188,18 @@ void CombatInit(CombatState *combat, Vector2 spawn)
     combat->playerHp = 100.0f;
     combat->playerMaxHp = 100.0f;
     combat->facing = (Vector2){1.0f, 0.0f};
-    spawnEnemyGroup(combat, spawn);
+    spawnEnemyGroup(combat, spawn, false);
+}
+
+void CombatInitDungeon(CombatState *combat, Vector2 spawn)
+{
+    if (combat == NULL) return;
+
+    memset(combat, 0, sizeof(*combat));
+    combat->playerHp = 100.0f;
+    combat->playerMaxHp = 100.0f;
+    combat->facing = (Vector2){1.0f, 0.0f};
+    spawnEnemyGroup(combat, spawn, true);
 }
 
 bool CombatIsDodging(const CombatState *combat)
@@ -261,16 +283,28 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
             continue;
         }
 
-        for (j = 0; j < combat->enemyCount; ++j) {
-            GameEnemy *enemy = &combat->enemies[j];
-            const float hitRadius = enemy->radius + 7.0f;
-            if (enemy->alive &&
-                distanceSquared(projectile->position, enemy->position) <
-                hitRadius * hitRadius) {
-                damageEnemy(combat, enemy, projectile->damage);
+        if (projectile->hostile) {
+            if (combat->invulnerability <= 0.0f &&
+                distanceSquared(projectile->position, playerPosition) < 17.0f * 17.0f) {
+                combat->playerHp = fmaxf(0.0f,
+                    combat->playerHp - projectile->damage);
+                combat->hurtFlash = 0.18f;
                 projectile->active = false;
                 --combat->activeProjectiles;
-                break;
+                continue;
+            }
+        } else {
+            for (j = 0; j < combat->enemyCount; ++j) {
+                GameEnemy *enemy = &combat->enemies[j];
+                const float hitRadius = enemy->radius + 7.0f;
+                if (enemy->alive &&
+                    distanceSquared(projectile->position, enemy->position) <
+                    hitRadius * hitRadius) {
+                    damageEnemy(combat, enemy, projectile->damage);
+                    projectile->active = false;
+                    --combat->activeProjectiles;
+                    break;
+                }
             }
         }
     }
@@ -288,10 +322,34 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                           playerPosition.y - enemy->position.y};
         distance = sqrtf(lengthSquared(delta));
 
-        if (distance > 29.0f) {
+        if (enemy->type == ENEMY_SKELETON) {
+            if (distance > enemy->attackRange + 35.0f) {
+                const Vector2 direction = normalize(delta);
+                enemy->velocity = (Vector2){direction.x * enemy->moveSpeed,
+                                            direction.y * enemy->moveSpeed};
+            } else if (distance < 135.0f) {
+                const Vector2 direction = normalize(delta);
+                enemy->velocity = (Vector2){-direction.x * enemy->moveSpeed,
+                                            -direction.y * enemy->moveSpeed};
+            } else {
+                enemy->velocity = (Vector2){0.0f, 0.0f};
+            }
+
+            enemy->position.x += enemy->velocity.x * deltaTime;
+            enemy->position.y += enemy->velocity.y * deltaTime;
+
+            if (distance <= enemy->attackRange + 35.0f &&
+                distance >= 120.0f && enemy->attackCooldown <= 0.0f) {
+                const Vector2 direction = normalize(delta);
+                spawnProjectile(combat, enemy->position, direction,
+                                ENEMY_PROJECTILE_SPEED,
+                                enemy->attackDamage, 1.7f, true);
+                enemy->attackCooldown = 1.65f;
+            }
+        } else if (distance > enemy->attackRange) {
             const Vector2 direction = normalize(delta);
-            enemy->velocity = (Vector2){direction.x * ENEMY_SPEED,
-                                        direction.y * ENEMY_SPEED};
+            enemy->velocity = (Vector2){direction.x * enemy->moveSpeed,
+                                        direction.y * enemy->moveSpeed};
             enemy->position.x += enemy->velocity.x * deltaTime;
             enemy->position.y += enemy->velocity.y * deltaTime;
         } else {
@@ -299,9 +357,10 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
             if (enemy->attackCooldown <= 0.0f &&
                 combat->invulnerability <= 0.0f &&
                 combat->dodgeTime <= 0.0f) {
-                combat->playerHp = fmaxf(0.0f, combat->playerHp - 9.0f);
+                combat->playerHp = fmaxf(0.0f,
+                    combat->playerHp - enemy->attackDamage);
                 combat->hurtFlash = 0.18f;
-                enemy->attackCooldown = 0.85f;
+                enemy->attackCooldown = enemy->type == ENEMY_BRUTE ? 1.25f : 0.85f;
             }
         }
     }
@@ -332,15 +391,18 @@ void CombatDrawWorld(const CombatState *combat)
     for (i = 0; i < combat->enemyCount; ++i) {
         const GameEnemy *enemy = &combat->enemies[i];
         const Color body = enemy->hitFlash > 0.0f ?
-            (Color){222, 190, 151, 255} : (Color){103, 119, 77, 255};
+            (Color){222, 190, 151, 255} :
+            enemy->type == ENEMY_SKELETON ? (Color){170, 170, 155, 255} :
+            enemy->type == ENEMY_BRUTE ? (Color){111, 69, 57, 255} :
+                                         (Color){103, 119, 77, 255};
         if (!enemy->alive) continue;
 
         DrawEllipse((int)enemy->position.x, (int)(enemy->position.y + 8.0f),
                     13.0f, 6.0f, (Color){0, 0, 0, 90});
         DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 3.0f),
-                   11.0f, (Color){45, 50, 37, 255});
+                   enemy->radius, (Color){45, 50, 37, 255});
         DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 5.0f),
-                   8.0f, body);
+                   enemy->radius - 3.0f, body);
         DrawRectangle((int)(enemy->position.x - 7.0f),
                       (int)(enemy->position.y + 1.0f), 14, 8,
                       (Color){62, 72, 48, 255});
@@ -365,8 +427,12 @@ void CombatDrawWorld(const CombatState *combat)
     for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
         const GameProjectile *projectile = &combat->projectiles[i];
         if (!projectile->active) continue;
-        DrawCircleV(projectile->position, 5.0f, (Color){190, 160, 92, 255});
-        DrawCircleV(projectile->position, 2.0f, (Color){245, 220, 160, 255});
+        DrawCircleV(projectile->position, projectile->hostile ? 4.0f : 5.0f,
+                    projectile->hostile ? (Color){157, 91, 67, 255} :
+                                          (Color){190, 160, 92, 255});
+        DrawCircleV(projectile->position, 2.0f,
+                    projectile->hostile ? (Color){224, 159, 119, 255} :
+                                          (Color){245, 220, 160, 255});
     }
 
 
