@@ -19,6 +19,8 @@
 
 static float clampFloat(float value, float minValue, float maxValue);
 static void generateDungeon(Game *game);
+static void generateGround(Game *game);
+static void generateProps(Game *game);
 static void addWorldLandmarks(Game *game);
 static void updateFog(Game *game);
 static void drawFogOverlay(const Game *game);
