@@ -133,7 +133,7 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center)
     }
 }
 
-static void performAttack(CombatState *combat, Vector2 playerPosition)
+static void performAttack(CombatState *combat, Vector2 playerPosition, float damage)
 {
     const int target = nearestEnemy(combat, playerPosition, 390.0f);
     Vector2 direction = combat->facing;
@@ -151,10 +151,10 @@ static void performAttack(CombatState *combat, Vector2 playerPosition)
     spawnProjectile(combat,
         (Vector2){playerPosition.x + direction.x * 17.0f,
                   playerPosition.y - 5.0f + direction.y * 17.0f},
-        direction, 470.0f, 18.0f, 1.15f);
+        direction, 470.0f, damage, 1.15f);
 }
 
-static void performAbility(CombatState *combat, Vector2 playerPosition)
+static void performAbility(CombatState *combat, Vector2 playerPosition, float damage)
 {
     int i;
     const int count = 12;
@@ -186,7 +186,7 @@ bool CombatIsDodging(const CombatState *combat)
 }
 
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
-                  Vector2 movement, float deltaTime)
+                  Vector2 movement, float deltaTime, float attackDamage)
 {
     const int screenWidth = GetScreenWidth();
     const int screenHeight = GetScreenHeight();
@@ -234,13 +234,13 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
 
     if (abilityHeld && !combat->abilityWasHeld &&
         combat->abilityCooldown <= 0.0f) {
-        performAbility(combat, playerPosition);
+        performAbility(combat, playerPosition, attackDamage);
         combat->abilityCooldown = 5.0f;
     }
     combat->abilityWasHeld = abilityHeld;
 
     if (attackHeld && combat->attackCooldown <= 0.0f) {
-        performAttack(combat, playerPosition);
+        performAttack(combat, playerPosition, attackDamage);
         combat->attackCooldown = PLAYER_ATTACK_RATE;
     }
     combat->attackHeld = attackHeld;
