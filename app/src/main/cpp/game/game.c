@@ -890,7 +890,8 @@ void GameUpdate(Game *game, float deltaTime)
 
     if (!game->character.inventoryOpen) {
         CombatUpdate(&game->combat, game->playerPosition, movement, deltaTime,
-                     CharacterAttackDamage(&game->character));
+                     CharacterAttackDamage(&game->character),
+                     CharacterAttackMode(&game->character));
     }
 
     if (game->saveTimer >= 10.0f) {
