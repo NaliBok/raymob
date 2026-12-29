@@ -935,24 +935,30 @@ static void drawWorld(const Game *game)
     const float zoom = game->camera.zoom;
     const float halfWidth = (float)GetScreenWidth() / (2.0f * zoom);
     const float halfHeight = (float)GetScreenHeight() / (2.0f * zoom);
-    int minX = (int)((game->playerPosition.x - halfWidth) / GAME_TILE_SIZE) - 1;
-    int maxX = (int)((game->playerPosition.x + halfWidth) / GAME_TILE_SIZE) + 1;
-    int minY = (int)((game->playerPosition.y - halfHeight) / GAME_TILE_SIZE) - 1;
-    int maxY = (int)((game->playerPosition.y + halfHeight) / GAME_TILE_SIZE) + 1;
+    int minX = (int)floorf((game->playerPosition.x - halfWidth) / GAME_TILE_SIZE) - 1;
+    int maxX = (int)floorf((game->playerPosition.x + halfWidth) / GAME_TILE_SIZE) + 1;
+    int minY = (int)floorf((game->playerPosition.y - halfHeight) / GAME_TILE_SIZE) - 1;
+    int maxY = (int)floorf((game->playerPosition.y + halfHeight) / GAME_TILE_SIZE) + 1;
     RenderItem items[GAME_MAX_PROPS + 1];
     int itemCount = 0;
     int x;
     int y;
     int i;
 
-    if (minX < 0) minX = 0;
-    if (minY < 0) minY = 0;
-    if (maxX >= GAME_MAP_WIDTH) maxX = GAME_MAP_WIDTH - 1;
-    if (maxY >= GAME_MAP_HEIGHT) maxY = GAME_MAP_HEIGHT - 1;
+    if (game->inDungeon) {
+        if (minX < 0) minX = 0;
+        if (minY < 0) minY = 0;
+        if (maxX >= GAME_MAP_WIDTH) maxX = GAME_MAP_WIDTH - 1;
+        if (maxY >= GAME_MAP_HEIGHT) maxY = GAME_MAP_HEIGHT - 1;
+    }
 
     for (y = minY; y <= maxY; ++y) {
         for (x = minX; x <= maxX; ++x) {
-            drawGroundTile(x, y, game->tiles[y][x]);
+            const uint8_t tile = game->inDungeon ?
+                ((x >= 0 && y >= 0 && x < GAME_MAP_WIDTH && y < GAME_MAP_HEIGHT) ?
+                    game->tiles[y][x] : TILE_WALL) :
+                WorldGetTile(&game->world, x, y);
+            drawGroundTile(x, y, tile);
         }
     }
 
