@@ -1,0 +1,55 @@
+#ifndef NBAPP_COMBAT_H
+#define NBAPP_COMBAT_H
+
+#include "raylib.h"
+#include <stdbool.h>
+
+#define GAME_MAX_ENEMIES 24
+#define GAME_MAX_PROJECTILES 160
+
+typedef struct GameEnemy {
+    Vector2 position;
+    Vector2 velocity;
+    float hp;
+    float attackCooldown;
+    float hitFlash;
+    float radius;
+    bool alive;
+} GameEnemy;
+
+typedef struct GameProjectile {
+    Vector2 position;
+    Vector2 velocity;
+    float life;
+    float damage;
+    bool active;
+} GameProjectile;
+
+typedef struct CombatState {
+    GameEnemy enemies[GAME_MAX_ENEMIES];
+    GameProjectile projectiles[GAME_MAX_PROJECTILES];
+    int enemyCount;
+    int activeProjectiles;
+    float playerHp;
+    float playerMaxHp;
+    float attackCooldown;
+    float dodgeCooldown;
+    float dodgeTime;
+    float invulnerability;
+    float hurtFlash;
+    float abilityCooldown;
+    float abilityTimer;
+    Vector2 facing;
+    bool attackHeld;
+    bool dodgeWasHeld;
+    bool abilityWasHeld;
+    int kills;
+} CombatState;
+
+void CombatInit(CombatState *combat, Vector2 spawn);
+void CombatUpdate(CombatState *combat, Vector2 playerPosition,
+                  Vector2 movement, float deltaTime);
+void CombatDraw(const CombatState *combat);
+bool CombatIsDodging(const CombatState *combat);
+
+#endif
