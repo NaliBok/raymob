@@ -19,6 +19,7 @@
 
 static float clampFloat(float value, float minValue, float maxValue);
 static void generateDungeon(Game *game);
+static void addWorldLandmarks(Game *game);
 
 typedef struct RenderItem {
     float sortY;
@@ -62,9 +63,10 @@ typedef struct GameSaveData {
     int equipped[CHARACTER_EQUIPMENT_SLOTS];
     int kills;
     int inDungeon;
+    uint32_t worldSeed;
 } GameSaveData;
 
-#define GAME_SAVE_MAGIC 0x4E424732u
+#define GAME_SAVE_MAGIC 0x4E424733u
 
 static void saveGame(const Game *game)
 {
@@ -83,6 +85,7 @@ static void saveGame(const Game *game)
     memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
     data.kills = game->combat.kills;
     data.inDungeon = game->inDungeon ? 1 : 0;
+    data.worldSeed = game->worldSeed;
 
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
@@ -106,6 +109,10 @@ static void loadGame(Game *game)
         game->character.baseStrength = (int)clampFloat((float)data->baseStrength, 1.0f, 100.0f);
         game->character.baseAgility = (int)clampFloat((float)data->baseAgility, 1.0f, 100.0f);
         game->character.baseIntellect = (int)clampFloat((float)data->baseIntellect, 1.0f, 100.0f);
+        game->worldSeed = data->worldSeed != 0u ? data->worldSeed : 0x91E10DA5u;
+        generateGround(game);
+        generateProps(game);
+        addWorldLandmarks(game);
         game->inDungeon = data->inDungeon != 0;
         game->combat.kills = data->kills < 0 ? 0 : data->kills;
 
@@ -322,14 +329,37 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
                    type == GAME_PROP_REED ? 5.0f : 8.0f;
 }
 
+static void addWorldLandmarks(Game *game)
+{
+    addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
+        24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
+        24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
+    });
+    addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
+    addProp(game, GAME_PROP_REED,
+            (Vector2){8.0f * GAME_TILE_SIZE, 37.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_REED,
+            (Vector2){11.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_REED,
+            (Vector2){14.0f * GAME_TILE_SIZE, 40.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){36.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){42.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){36.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){42.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+}
+
 static void generateProps(Game *game)
 {
     int attempt;
 
     game->propCount = 0;
-    randomState = 0x91E10DA5u;
+    randomState = game->worldSeed != 0u ? game->worldSeed : 0x91E10DA5u;
 
-    for (attempt = 0; attempt < 420 && game->propCount < 78; ++attempt) {
+    for (attempt = 0; attempt < 520 && game->propCount < 78; ++attempt) {
         const int tileX = randomRange(2, GAME_MAP_WIDTH - 3);
         const int tileY = randomRange(2, GAME_MAP_HEIGHT - 3);
         const int roll = randomRange(0, 99);
@@ -825,6 +855,8 @@ void GameInit(Game *game)
     if (game == NULL) return;
 
     memset(game, 0, sizeof(*game));
+    game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
+    if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
     generateGround(game);
     generateProps(game);
 
@@ -837,18 +869,7 @@ void GameInit(Game *game)
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
     };
 
-    addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
-        game->playerPosition.x - 230.0f,
-        game->playerPosition.y - 160.0f
-    });
-    addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
-    addProp(game, GAME_PROP_REED, (Vector2){8.0f * GAME_TILE_SIZE, 37.0f * GAME_TILE_SIZE});
-    addProp(game, GAME_PROP_REED, (Vector2){11.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
-    addProp(game, GAME_PROP_REED, (Vector2){14.0f * GAME_TILE_SIZE, 40.0f * GAME_TILE_SIZE});
-    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
-    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
-    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
-    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+    addWorldLandmarks(game);
 
     CharacterInit(&game->character);
     CombatInit(&game->combat, (Vector2){
