@@ -42,6 +42,7 @@ typedef struct Game {
     float joystickRadius;
     bool joystickActive;
 
+    uint32_t worldSeed;
     float worldTime;
     float saveTimer;
     bool inDungeon;
