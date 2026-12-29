@@ -77,6 +77,7 @@ void CharacterInit(Character *character)
         "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 2,
         CHARACTER_WEAPON_SWORD, 25, false
     };
+    character->equipped[EQUIPMENT_WEAPON] = 0;
 }
 
 int CharacterStrength(const Character *character)
@@ -235,8 +236,27 @@ void CharacterDrawUI(const Character *character)
     const int slotSize = 58;
     const int gap = 9;
     int i;
+    int hoveredSlot = -1;
+    Vector2 pointer;
 
     if (character == NULL) return;
+
+    pointer = GetMousePosition();
+    for (i = 0; i < GetTouchPointCount(); ++i) {
+        pointer = GetTouchPosition(i);
+    }
+
+    for (i = 0; i < CHARACTER_INVENTORY_SIZE; ++i) {
+        const int col = i % 4;
+        const int row = i / 4;
+        const float x = (float)(left + 18 + col * (slotSize + gap));
+        const float y = (float)(top + 92 + row * (slotSize + gap));
+        if (pointInside(pointer.x, pointer.y, x, y,
+                        (float)slotSize, (float)slotSize)) {
+            hoveredSlot = i;
+            break;
+        }
+    }
 
     DrawRectangle(width - 76, 14, 62, 54, UI_PANEL);
     DrawRectangleLines(width - 76, 14, 62, 54, UI_LINE);
@@ -277,21 +297,34 @@ void CharacterDrawUI(const Character *character)
                           marker == EQUIPMENT_ARMOR ? (Color){83, 106, 112, 255} :
                           marker == EQUIPMENT_RING ? (Color){139, 119, 68, 255} :
                                                     (Color){89, 106, 72, 255});
+            if (marker == EQUIPMENT_WEAPON) {
+                const char *weaponMark =
+                    item->weaponType == CHARACTER_WEAPON_BOW ? "B" :
+                    item->weaponType == CHARACTER_WEAPON_STAFF ? "M" :
+                    item->weaponType == CHARACTER_WEAPON_AXE ? "A" : "S";
+                DrawText(weaponMark, x + 24, y + 18, 14, UI_TEXT);
+            } else {
+                const char *itemMark = marker == EQUIPMENT_ARMOR ? "A" :
+                                       marker == EQUIPMENT_RING ? "R" : "+";
+                DrawText(itemMark, x + 24, y + 18, 14, UI_TEXT);
+            }
             DrawText(TextFormat("%d", i + 1), x + 4, y + 4, 10, UI_TEXT);
             DrawText(TextFormat("x%d", item->quantity), x + 36, y + 44, 10, UI_TEXT);
             (void)textWidth;
         }
     }
 
-    if (character->selectedSlot >= 0 &&
-        character->selectedSlot < CHARACTER_INVENTORY_SIZE &&
-        character->inventory[character->selectedSlot].name != NULL) {
-        const CharacterItem *selected = &character->inventory[character->selectedSlot];
+    {
+        const int detailSlot = hoveredSlot >= 0 ? hoveredSlot : character->selectedSlot;
+        if (detailSlot >= 0 && detailSlot < CHARACTER_INVENTORY_SIZE &&
+            character->inventory[detailSlot].name != NULL) {
+        const CharacterItem *selected = &character->inventory[detailSlot];
         DrawText(TextFormat("%s  +STR %d  +AGI %d  +INT %d  HEAL %d",
                             selected->name, selected->strength,
                             selected->agility, selected->intellect,
                             selected->healAmount),
                  left + 18, top + panelHeight - 42, 10, UI_TEXT);
+        }
     }
     DrawText("Tap item to equip/use. I / TAB: close",
              left + 18, top + panelHeight - 24, 10, UI_TEXT);
