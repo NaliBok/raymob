@@ -113,8 +113,30 @@ void CharacterUpdate(Character *character)
 
     if (character == NULL) return;
 
-    if (IsKeyPressed(KEY_I) || IsKeyPressed(KEY_TAB)) {
-        character->inventoryOpen = !character->inventoryOpen;
+    {
+        bool toggleInventory = IsKeyPressed(KEY_I) || IsKeyPressed(KEY_TAB);
+        const Vector2 mouse = GetMousePosition();
+        const float buttonX = (float)width - 48.0f;
+        const float buttonY = 42.0f;
+
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+            pointInside(mouse.x, mouse.y, buttonX - 30.0f, buttonY - 25.0f,
+                        60.0f, 50.0f)) {
+            toggleInventory = true;
+        }
+
+        if (IsGestureDetected(GESTURE_TAP)) {
+            for (i = 0; i < GetTouchPointCount(); ++i) {
+                const Vector2 touch = GetTouchPosition(i);
+                if (pointInside(touch.x, touch.y, buttonX - 30.0f,
+                                buttonY - 25.0f, 60.0f, 50.0f)) {
+                    toggleInventory = true;
+                    break;
+                }
+            }
+        }
+
+        if (toggleInventory) character->inventoryOpen = !character->inventoryOpen;
     }
 
     if (!character->inventoryOpen) return;
@@ -185,7 +207,13 @@ void CharacterDrawUI(const Character *character)
     const int gap = 9;
     int i;
 
-    if (character == NULL || !character->inventoryOpen) return;
+    if (character == NULL) return;
+
+    DrawRectangle(width - 76, 14, 62, 54, UI_PANEL);
+    DrawRectangleLines(width - 76, 14, 62, 54, UI_LINE);
+    DrawText("BAG", width - 61, 33, 15, UI_TEXT);
+
+    if (!character->inventoryOpen) return;
 
     DrawRectangle(0, 0, width, height, (Color){0, 0, 0, 135});
     DrawRectangle(left, top, panelWidth, panelHeight, UI_PANEL);
