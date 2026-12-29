@@ -50,16 +50,32 @@ void CharacterInit(Character *character)
     }
 
     character->inventory[0] = (CharacterItem){
-        "Iron sword", EQUIPMENT_WEAPON, 2, 0, 0, 1, 0, true
+        "Iron sword", EQUIPMENT_WEAPON, 2, 0, 0, 1,
+        CHARACTER_WEAPON_SWORD, 0, true
     };
     character->inventory[1] = (CharacterItem){
-        "Leather armor", EQUIPMENT_ARMOR, 0, 2, 0, 1, 0, true
+        "Short bow", EQUIPMENT_WEAPON, 0, 2, 0, 1,
+        CHARACTER_WEAPON_BOW, 0, true
     };
     character->inventory[2] = (CharacterItem){
-        "Copper ring", EQUIPMENT_RING, 0, 0, 2, 1, 0, true
+        "Oak staff", EQUIPMENT_WEAPON, 0, 0, 2, 1,
+        CHARACTER_WEAPON_STAFF, 0, true
     };
     character->inventory[3] = (CharacterItem){
-        "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 2, 25, false
+        "Battle axe", EQUIPMENT_WEAPON, 3, -1, 0, 1,
+        CHARACTER_WEAPON_AXE, 0, true
+    };
+    character->inventory[4] = (CharacterItem){
+        "Leather armor", EQUIPMENT_ARMOR, 0, 2, 0, 1,
+        CHARACTER_WEAPON_SWORD, 0, true
+    };
+    character->inventory[5] = (CharacterItem){
+        "Copper ring", EQUIPMENT_RING, 0, 0, 2, 1,
+        CHARACTER_WEAPON_SWORD, 0, true
+    };
+    character->inventory[6] = (CharacterItem){
+        "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 2,
+        CHARACTER_WEAPON_SWORD, 25, false
     };
 }
 
@@ -89,6 +105,19 @@ float CharacterAttackDamage(const Character *character)
     const int strength = CharacterStrength(character);
     const int intellect = CharacterIntellect(character);
     return 12.0f + (float)strength * 1.65f + (float)intellect * 0.55f;
+}
+
+CharacterWeaponType CharacterAttackMode(const Character *character)
+{
+    int index;
+
+    if (character == NULL) return CHARACTER_WEAPON_SWORD;
+    index = character->equipped[EQUIPMENT_WEAPON];
+    if (index < 0 || index >= CHARACTER_INVENTORY_SIZE) {
+        return CHARACTER_WEAPON_SWORD;
+    }
+
+    return character->inventory[index].weaponType;
 }
 
 static bool pointInside(float x, float y, float left, float top,
