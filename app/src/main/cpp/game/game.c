@@ -10,6 +10,9 @@
 #define TILE_PATH  1
 #define TILE_STONE 2
 #define TILE_WALL  3
+#define TILE_MUD   4
+#define TILE_WATER 5
+#define TILE_RUIN  6
 
 #define PLAYER_RADIUS 11.0f
 #define PLAYER_SPEED 190.0f
@@ -30,6 +33,9 @@ static const Color COLOR_PATH_A = {77, 68, 53, 255};
 static const Color COLOR_PATH_B = {83, 73, 56, 255};
 static const Color COLOR_STONE = {67, 68, 63, 255};
 static const Color COLOR_DUNGEON_WALL = {32, 34, 32, 255};
+static const Color COLOR_MUD = {61, 58, 43, 255};
+static const Color COLOR_WATER = {29, 49, 53, 255};
+static const Color COLOR_RUIN_FLOOR = {72, 72, 66, 255};
 static const Color COLOR_TREE_TRUNK = {70, 48, 32, 255};
 static const Color COLOR_TREE_DARK = {22, 38, 27, 255};
 static const Color COLOR_TREE_MID = {31, 52, 35, 255};
@@ -216,7 +222,28 @@ static void generateGround(Game *game)
         }
     }
 
-    /* Old stone paving at the edge of the clearing. */
+    /* A low marsh occupies the southern-western part of the woodland. */
+    for (y = 30; y <= 44; ++y) {
+        for (x = 4; x <= 17; ++x) {
+            const float dx = ((float)x - 10.5f) / 7.0f;
+            const float dy = ((float)y - 37.0f) / 7.5f;
+            if (dx * dx + dy * dy < 1.0f) {
+                game->tiles[y][x] = TILE_MUD;
+            }
+        }
+    }
+    game->tiles[35][8] = TILE_WATER;
+    game->tiles[36][8] = TILE_WATER;
+    game->tiles[39][12] = TILE_WATER;
+    game->tiles[40][12] = TILE_WATER;
+    game->tiles[41][13] = TILE_WATER;
+
+    /* Old masonry and a broken courtyard mark the ruins in the north-east. */
+    for (y = 6; y <= 17; ++y) {
+        for (x = 34; x <= 44; ++x) {
+            game->tiles[y][x] = TILE_RUIN;
+        }
+    }
     for (x = 28; x <= 31; ++x) {
         game->tiles[19][x] = TILE_STONE;
         game->tiles[20][x] = TILE_STONE;
@@ -266,7 +293,10 @@ static bool propPositionAllowed(const Game *game, Vector2 position)
             tileY >= GAME_MAP_HEIGHT - 1) return false;
 
         if (game->tiles[tileY][tileX] == TILE_PATH ||
-            game->tiles[tileY][tileX] == TILE_STONE) return false;
+            game->tiles[tileY][tileX] == TILE_STONE ||
+            game->tiles[tileY][tileX] == TILE_MUD ||
+            game->tiles[tileY][tileX] == TILE_WATER ||
+            game->tiles[tileY][tileX] == TILE_RUIN) return false;
     }
 
     return true;
@@ -278,6 +308,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
 
     if (game->propCount >= GAME_MAX_PROPS) return;
     if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&
+        type != GAME_PROP_REED && type != GAME_PROP_RUIN_PILLAR &&
         !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
@@ -286,7 +317,9 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     prop->radius = type == GAME_PROP_TREE ? 13.0f :
                    type == GAME_PROP_ROCK ? 15.0f :
                    type == GAME_PROP_CAMPFIRE ? 10.0f :
-                   type == GAME_PROP_CAVE_ENTRANCE ? 18.0f : 8.0f;
+                   type == GAME_PROP_CAVE_ENTRANCE ? 18.0f :
+                   type == GAME_PROP_RUIN_PILLAR ? 15.0f :
+                   type == GAME_PROP_REED ? 5.0f : 8.0f;
 }
 
 static void generateProps(Game *game)
@@ -527,6 +560,12 @@ static void drawGroundTile(int x, int y, uint8_t tile)
         color = (variation & 1u) ? COLOR_PATH_A : COLOR_PATH_B;
     } else if (tile == TILE_STONE) {
         color = COLOR_STONE;
+    } else if (tile == TILE_MUD) {
+        color = COLOR_MUD;
+    } else if (tile == TILE_WATER) {
+        color = COLOR_WATER;
+    } else if (tile == TILE_RUIN) {
+        color = COLOR_RUIN_FLOOR;
     } else if (tile == TILE_WALL) {
         color = COLOR_DUNGEON_WALL;
     } else {
@@ -603,6 +642,34 @@ static void drawCaveEntrance(const GameProp *prop)
                   (Color){10, 12, 11, 255});
     DrawRectangle((int)(x - 19.0f), (int)(y + 15.0f), 38, 5,
                   (Color){55, 58, 52, 255});
+}
+
+static void drawReed(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+
+    DrawEllipse((int)x, (int)(y + 5.0f), 9.0f, 4.0f, (Color){0, 0, 0, 60});
+    DrawLine((int)x, (int)y, (int)(x - 3.0f), (int)(y - 25.0f),
+             (Color){91, 105, 65, 255});
+    DrawLine((int)(x + 2.0f), (int)y, (int)(x + 6.0f), (int)(y - 21.0f),
+             (Color){112, 119, 72, 255});
+    DrawLine((int)(x - 2.0f), (int)y, (int)(x - 10.0f), (int)(y - 18.0f),
+             (Color){82, 98, 61, 255});
+}
+
+static void drawRuinPillar(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+
+    DrawEllipse((int)x, (int)(y + 9.0f), 19.0f, 7.0f, (Color){0, 0, 0, 75});
+    DrawRectangle((int)(x - 11.0f), (int)(y - 22.0f), 22, 30,
+                  (Color){78, 79, 72, 255});
+    DrawRectangle((int)(x - 14.0f), (int)(y - 26.0f), 28, 7,
+                  (Color){105, 104, 93, 255});
+    DrawRectangle((int)(x - 13.0f), (int)(y + 5.0f), 26, 6,
+                  (Color){57, 59, 54, 255});
 }
 
 static void drawStump(const GameProp *prop)
@@ -704,6 +771,8 @@ static void drawWorld(const Game *game)
             else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
             else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);
             else if (prop->type == GAME_PROP_CAVE_ENTRANCE) drawCaveEntrance(prop);
+            else if (prop->type == GAME_PROP_REED) drawReed(prop);
+            else if (prop->type == GAME_PROP_RUIN_PILLAR) drawRuinPillar(prop);
             else drawStump(prop);
         }
     }
@@ -738,9 +807,16 @@ static void drawHud(const Game *game)
     const int panelHeight = (int)(38.0f * scale);
 
     (void)game;
+    const float tileX = game->playerPosition.x / (float)GAME_TILE_SIZE;
+    const float tileY = game->playerPosition.y / (float)GAME_TILE_SIZE;
+    const char *location = game->inDungeon ? "OLD CRYPT" :
+        (tileX >= 4.0f && tileX <= 17.0f && tileY >= 30.0f && tileY <= 44.0f) ?
+            "LOW MARSH" :
+        (tileX >= 34.0f && tileX <= 44.0f && tileY >= 6.0f && tileY <= 17.0f) ?
+            "OLD RUINS" : "WOODLAND";
     DrawRectangle(margin, margin, panelWidth, panelHeight, COLOR_UI_DARK);
     DrawRectangleLines(margin, margin, panelWidth, panelHeight, COLOR_UI_LINE);
-    DrawText("WOODLAND", margin + 10, margin + 7,
+    DrawText(location, margin + 10, margin + 7,
              (int)(14.0f * scale), COLOR_UI);
 }
 
@@ -766,6 +842,13 @@ void GameInit(Game *game)
         game->playerPosition.y - 160.0f
     });
     addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
+    addProp(game, GAME_PROP_REED, (Vector2){8.0f * GAME_TILE_SIZE, 37.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_REED, (Vector2){11.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_REED, (Vector2){14.0f * GAME_TILE_SIZE, 40.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
 
     CharacterInit(&game->character);
     CombatInit(&game->combat, (Vector2){
@@ -855,7 +938,14 @@ void GameUpdate(Game *game, float deltaTime)
                 24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
             });
             addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
-            game->playerPosition = (Vector2){
+            addProp(game, GAME_PROP_REED, (Vector2){8.0f * GAME_TILE_SIZE, 37.0f * GAME_TILE_SIZE});
+            addProp(game, GAME_PROP_REED, (Vector2){11.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
+            addProp(game, GAME_PROP_REED, (Vector2){14.0f * GAME_TILE_SIZE, 40.0f * GAME_TILE_SIZE});
+            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
+            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
+            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+            game->playerPosition = ({
                 game->caveEntrance.x - 90.0f, game->caveEntrance.y
             };
             {
