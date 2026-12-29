@@ -67,9 +67,10 @@ typedef struct GameSaveData {
     int kills;
     int inDungeon;
     uint32_t worldSeed;
+    int gold;
 } GameSaveData;
 
-#define GAME_SAVE_MAGIC 0x4E424733u
+#define GAME_SAVE_MAGIC 0x4E424734u
 
 static void saveGame(const Game *game)
 {
@@ -89,6 +90,7 @@ static void saveGame(const Game *game)
     data.kills = game->combat.kills;
     data.inDungeon = game->inDungeon ? 1 : 0;
     data.worldSeed = game->worldSeed;
+    data.gold = game->combat.gold;
 
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
@@ -118,6 +120,7 @@ static void loadGame(Game *game)
         addWorldLandmarks(game);
         game->inDungeon = data->inDungeon != 0;
         game->combat.kills = data->kills < 0 ? 0 : data->kills;
+        game->combat.gold = data->gold < 0 ? 0 : data->gold;
 
         if (game->inDungeon) {
             generateDungeon(game);
@@ -138,6 +141,7 @@ static void loadGame(Game *game)
         game->combat.playerHp = clampFloat(savedHp, 1.0f,
                                            game->combat.playerMaxHp);
         game->combat.kills = data->kills < 0 ? 0 : data->kills;
+        game->combat.gold = data->gold < 0 ? 0 : data->gold;
 
         for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
             const int index = data->equipped[i];
@@ -1031,11 +1035,13 @@ void GameUpdate(Game *game, float deltaTime)
             {
                 const float hp = game->combat.playerHp;
                 const int kills = game->combat.kills;
+                const int gold = game->combat.gold;
                 CombatInitDungeon(&game->combat, (Vector2){
                     25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
                 });
                 game->combat.playerHp = hp;
                 game->combat.kills = kills;
+                game->combat.gold = gold;
             }
         } else if (game->inDungeon &&
                    distanceSquared(game->playerPosition, dungeonExit) <
@@ -1050,12 +1056,14 @@ void GameUpdate(Game *game, float deltaTime)
             {
                 const float hp = game->combat.playerHp;
                 const int kills = game->combat.kills;
+                const int gold = game->combat.gold;
                 CombatInit(&game->combat, (Vector2){
                     24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
                     24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
                 });
                 game->combat.playerHp = hp;
                 game->combat.kills = kills;
+                game->combat.gold = gold;
             }
         }
     }
