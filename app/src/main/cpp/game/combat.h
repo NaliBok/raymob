@@ -85,8 +85,8 @@ typedef struct CombatState {
 
 void CombatInit(CombatState *combat, Vector2 spawn);
 void CombatInitDungeon(CombatState *combat, Vector2 spawn);
-void CombatSpawnChunkEncounter(CombatState *combat, Vector2 spawn,
-                               int biome, uint32_t seed);
+void CombatSpawnChunkEncounter(CombatState *combat, Vector2 playerPosition,
+                               Vector2 spawn, int biome, uint32_t seed);
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   Vector2 movement, float deltaTime, float attackDamage,
                   CharacterWeaponType weaponType, float defense,
