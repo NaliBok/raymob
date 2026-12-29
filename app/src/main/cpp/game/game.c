@@ -13,6 +13,8 @@
 #define PLAYER_RADIUS 11.0f
 #define PLAYER_SPEED 190.0f
 
+static float clampFloat(float value, float minValue, float maxValue);
+
 typedef struct RenderItem {
     float sortY;
     int propIndex;
@@ -587,11 +589,9 @@ void GameInit(Game *game)
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
     };
 
-    game->camera.target = game->playerPosition;
-    game->camera.offset = (Vector2){(float)GetScreenWidth() * 0.5f,
-                                    (float)GetScreenHeight() * 0.5f};
-    game->camera.rotation = 0.0f;
-    game->camera.zoom = 1.0f;
+    CharacterInit(&game->character);
+    CombatInit(&game->combat, game->playerPosition);
+    loadGame(game);
     updateCamera(game);
 }
 
@@ -604,12 +604,30 @@ void GameUpdate(Game *game, float deltaTime)
     if (game == NULL) return;
 
     deltaTime = clampFloat(deltaTime, 0.0f, 0.05f);
-    game->worldTime += deltaTime;\n    game->saveTimer += deltaTime;
+    game->worldTime += deltaTime;
+    game->saveTimer += deltaTime;
 
-    movement = readMovement(game);
-    game->playerVelocity.x = movement.x * PLAYER_SPEED;
-    game->playerVelocity.y = movement.y * PLAYER_SPEED;
-    step = CharacterMoveSpeed(&game->character) * deltaTime * (CombatIsDodging(&game->combat) ? 2.65f : 1.0f);
+    CharacterUpdate(&game->character);
+
+    if (game->combat.playerHp <= 0.0f) {
+        if (IsKeyPressed(KEY_R)) {
+            game->playerPosition = (Vector2){
+                24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
+                24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
+            };
+            CombatInit(&game->combat, game->playerPosition);
+        }
+        updateCamera(game);
+        return;
+    }
+
+    movement = game->character.inventoryOpen ?
+               (Vector2){0.0f, 0.0f} : readMovement(game);
+    game->playerVelocity.x = movement.x * CharacterMoveSpeed(&game->character);
+    game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
+
+    step = CharacterMoveSpeed(&game->character) * deltaTime *
+           (CombatIsDodging(&game->combat) ? 2.65f : 1.0f);
 
     nextPosition = game->playerPosition;
     nextPosition.x += movement.x * step;
@@ -621,6 +639,16 @@ void GameUpdate(Game *game, float deltaTime)
     nextPosition.y += movement.y * step;
     if (!collidesAt(game, nextPosition)) {
         game->playerPosition.y = nextPosition.y;
+    }
+
+    if (!game->character.inventoryOpen) {
+        CombatUpdate(&game->combat, game->playerPosition, movement, deltaTime,
+                     CharacterAttackDamage(&game->character));
+    }
+
+    if (game->saveTimer >= 10.0f) {
+        saveGame(game);
+        game->saveTimer = 0.0f;
     }
 
     updateCamera(game);
@@ -635,15 +663,18 @@ void GameDraw(const Game *game)
 
     BeginMode2D(game->camera);
     drawWorld(game);
+    CombatDrawWorld(&game->combat);
     EndMode2D();
 
     drawHud(game);
     drawJoystick(game);
+    CombatDrawUI(&game->combat);
+    CharacterDrawUI(&game->character);
 
     EndDrawing();
 }
 
 void GameShutdown(Game *game)
 {
-    (void)game;
+    saveGame(game);
 }
