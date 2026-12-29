@@ -2,6 +2,7 @@
 #define NBAPP_COMBAT_H
 
 #include "raylib.h"
+#include "character.h"
 #include <stdbool.h>
 
 #define GAME_MAX_ENEMIES 24
@@ -50,6 +51,11 @@ typedef struct CombatState {
     float hurtFlash;
     float abilityCooldown;
     float abilityTimer;
+    float attackEffectTimer;
+    float attackEffectRadius;
+    Vector2 attackEffectPosition;
+    Vector2 attackEffectFacing;
+    CharacterWeaponType attackEffectWeapon;
     Vector2 facing;
     bool attackHeld;
     bool dodgeWasHeld;
@@ -60,7 +66,8 @@ typedef struct CombatState {
 void CombatInit(CombatState *combat, Vector2 spawn);
 void CombatInitDungeon(CombatState *combat, Vector2 spawn);
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
-                  Vector2 movement, float deltaTime, float attackDamage);
+                  Vector2 movement, float deltaTime, float attackDamage,
+                  CharacterWeaponType weaponType);
 void CombatDrawWorld(const CombatState *combat);
 void CombatDrawUI(const CombatState *combat);
 bool CombatIsDodging(const CombatState *combat);
