@@ -1255,7 +1255,7 @@ void GameUpdate(Game *game, float deltaTime)
             }
         }
 
-        CombatSpawnChunkEncounter(&game->combat, spawn,
+        CombatSpawnChunkEncounter(&game->combat, game->playerPosition, spawn,
             (int)WorldGetBiome(&game->world, chunkX, chunkY),
             WorldChunkSeed(&game->world, chunkX, chunkY));
     }
