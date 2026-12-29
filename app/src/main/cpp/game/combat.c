@@ -111,9 +111,9 @@ static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
 static void spawnEnemyGroup(CombatState *combat, Vector2 center)
 {
     static const Vector2 offsets[7] = {
-        {-210.0f, -160.0f}, {-245.0f, -125.0f}, {-185.0f, -120.0f},
-        {220.0f, 150.0f}, {250.0f, 180.0f}, {190.0f, 205.0f},
-        {290.0f, -130.0f}
+        {-42.0f, -24.0f}, {-12.0f, -42.0f}, {24.0f, -27.0f},
+        {-38.0f, 18.0f}, {5.0f, 24.0f}, {42.0f, 12.0f},
+        {2.0f, 51.0f}
     };
     int i;
 
