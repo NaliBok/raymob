@@ -72,7 +72,8 @@ static void saveGame(const Game *game)
     data.baseAgility = game->character.baseAgility;
     data.baseIntellect = game->character.baseIntellect;
     memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
-    data.kills = game->combat.kills;\n    data.inDungeon = game->inDungeon ? 1 : 0;
+    data.kills = game->combat.kills;
+    data.inDungeon = game->inDungeon ? 1 : 0;
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
 
@@ -96,7 +97,14 @@ static void loadGame(Game *game)
         game->character.baseStrength = data->baseStrength;
         game->character.baseAgility = data->baseAgility;
         game->character.baseIntellect = data->baseIntellect;
-        game->combat.kills = data->kills;\n        game->inDungeon = data->inDungeon != 0;\n        if (game->inDungeon) {\n            generateDungeon(game);\n            game->propCount = 0;\n            game->playerPosition = (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,\n                                             11.0f * GAME_TILE_SIZE + 24.0f};\n        }
+        game->combat.kills = data->kills;
+        game->inDungeon = data->inDungeon != 0;
+        if (game->inDungeon) {
+            generateDungeon(game);
+            game->propCount = 0;
+            game->playerPosition = (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
+                                             11.0f * GAME_TILE_SIZE + 24.0f};
+        }
 
         for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
             const int index = data->equipped[i];
@@ -244,7 +252,8 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     GameProp *prop;
 
     if (game->propCount >= GAME_MAX_PROPS) return;
-    if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&\n        !propPositionAllowed(game, position)) return;
+    if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&
+        !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
     prop->position = position;
@@ -337,7 +346,16 @@ static bool collidesAt(const Game *game, Vector2 position)
     const float worldWidth = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE);
     const float worldHeight = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE);
 
-    if (game->inDungeon) {\n        const int tileX = (int)(position.x / GAME_TILE_SIZE);\n        const int tileY = (int)(position.y / GAME_TILE_SIZE);\n        if (tileX < 0 || tileY < 0 || tileX >= GAME_MAP_WIDTH ||\n            tileY >= GAME_MAP_HEIGHT || game->tiles[tileY][tileX] == TILE_WALL) {\n            return true;\n        }\n    }\n\n    if (position.x < PLAYER_RADIUS ||
+    if (game->inDungeon) {
+        const int tileX = (int)(position.x / GAME_TILE_SIZE);
+        const int tileY = (int)(position.y / GAME_TILE_SIZE);
+        if (tileX < 0 || tileY < 0 || tileX >= GAME_MAP_WIDTH ||
+            tileY >= GAME_MAP_HEIGHT || game->tiles[tileY][tileX] == TILE_WALL) {
+            return true;
+        }
+    }
+
+    if (position.x < PLAYER_RADIUS ||
         position.y < PLAYER_RADIUS ||
         position.x > worldWidth - PLAYER_RADIUS ||
         position.y > worldHeight - PLAYER_RADIUS) {
@@ -696,7 +714,13 @@ void GameUpdate(Game *game, float deltaTime)
     game->worldTime += deltaTime;
     game->saveTimer += deltaTime;
 
-    CharacterUpdate(&game->character);\n    if (game->character.pendingHealing > 0) {\n        game->combat.playerHp = clampFloat(\n            game->combat.playerHp + (float)game->character.pendingHealing,\n            0.0f, game->combat.playerMaxHp);\n        game->character.pendingHealing = 0;\n    }
+    CharacterUpdate(&game->character);
+    if (game->character.pendingHealing > 0) {
+        game->combat.playerHp = clampFloat(
+            game->combat.playerHp + (float)game->character.pendingHealing,
+            0.0f, game->combat.playerMaxHp);
+        game->character.pendingHealing = 0;
+    }
 
     if (game->combat.playerHp <= 0.0f) {
         if (IsKeyPressed(KEY_R)) {
@@ -755,7 +779,9 @@ void GameDraw(const Game *game)
     CombatDrawWorld(&game->combat);
     EndMode2D();
 
-    drawHud(game);\n    if (game->inDungeon) DrawText("DUNGEON", 14, 58, 14, COLOR_UI);\n    else DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+    drawHud(game);
+    if (game->inDungeon) DrawText("DUNGEON", 14, 58, 14, COLOR_UI);
+    else DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
     drawJoystick(game);
     CombatDrawUI(&game->combat);
     CharacterDrawUI(&game->character);
