@@ -66,6 +66,8 @@ typedef struct GameSaveData {
     int baseAgility;
     int baseIntellect;
     int equipped[CHARACTER_EQUIPMENT_SLOTS];
+    int itemQuantity[CHARACTER_INVENTORY_SIZE];
+    uint8_t itemPresent[CHARACTER_INVENTORY_SIZE];
     int inDungeon;
     int dungeonGateOpen;
     uint32_t worldSeed;
@@ -73,11 +75,12 @@ typedef struct GameSaveData {
     CombatState combat;
 } GameSaveData;
 
-#define GAME_SAVE_MAGIC 0x4E424736u
+#define GAME_SAVE_MAGIC 0x4E424737u
 
 static void saveGame(const Game *game)
 {
     GameSaveData data;
+    int i;
 
     if (game == NULL) return;
 
@@ -89,6 +92,10 @@ static void saveGame(const Game *game)
     data.baseAgility = game->character.baseAgility;
     data.baseIntellect = game->character.baseIntellect;
     memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
+    for (i = 0; i < CHARACTER_INVENTORY_SIZE; ++i) {
+        data.itemQuantity[i] = game->character.inventory[i].quantity;
+        data.itemPresent[i] = game->character.inventory[i].name != NULL ? 1u : 0u;
+    }
     data.inDungeon = game->inDungeon ? 1 : 0;
     data.dungeonGateOpen = game->dungeonGateOpen ? 1 : 0;
     data.worldSeed = game->worldSeed;
@@ -160,6 +167,14 @@ static void loadGame(Game *game)
                 if (game->combat.projectiles[i].active) ++activeCount;
             }
             game->combat.activeProjectiles = activeCount;
+        }
+
+        for (i = 0; i < CHARACTER_INVENTORY_SIZE; ++i) {
+            game->character.inventory[i].quantity =
+                data->itemQuantity[i] < 0 ? 0 : data->itemQuantity[i];
+            if (data->itemPresent[i] == 0u) {
+                game->character.inventory[i].name = NULL;
+            }
         }
 
         for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
