@@ -121,6 +121,17 @@ CharacterWeaponType CharacterAttackMode(const Character *character)
     return character->inventory[index].weaponType;
 }
 
+const char *CharacterWeaponName(CharacterWeaponType weaponType)
+{
+    switch (weaponType) {
+        case CHARACTER_WEAPON_BOW: return "BOW";
+        case CHARACTER_WEAPON_STAFF: return "STAFF";
+        case CHARACTER_WEAPON_AXE: return "AXE";
+        case CHARACTER_WEAPON_SWORD:
+        default: return "SWORD";
+    }
+}
+
 static bool pointInside(float x, float y, float left, float top,
                         float width, float height)
 {
@@ -319,10 +330,12 @@ void CharacterDrawUI(const Character *character)
         if (detailSlot >= 0 && detailSlot < CHARACTER_INVENTORY_SIZE &&
             character->inventory[detailSlot].name != NULL) {
         const CharacterItem *selected = &character->inventory[detailSlot];
-        DrawText(TextFormat("%s  +STR %d  +AGI %d  +INT %d  HEAL %d",
-                            selected->name, selected->strength,
-                            selected->agility, selected->intellect,
-                            selected->healAmount),
+        DrawText(TextFormat("%s  %s  +STR %d  +AGI %d  +INT %d  HEAL %d",
+                            selected->name,
+                            selected->slot == EQUIPMENT_WEAPON ?
+                                CharacterWeaponName(selected->weaponType) : "",
+                            selected->strength, selected->agility,
+                            selected->intellect, selected->healAmount),
                  left + 18, top + panelHeight - 42, 10, UI_TEXT);
         }
     }
