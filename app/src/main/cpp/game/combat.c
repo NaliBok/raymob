@@ -97,6 +97,23 @@ static int nearestEnemy(const CombatState *combat, Vector2 position,
     return best;
 }
 
+static void spawnLoot(CombatState *combat, Vector2 position,
+                       LootType type, int amount)
+{
+    int i;
+
+    for (i = 0; i < GAME_MAX_LOOT; ++i) {
+        GameLoot *loot = &combat->loot[i];
+        if (loot->active) continue;
+
+        loot->position = position;
+        loot->type = type;
+        loot->amount = amount;
+        loot->active = true;
+        return;
+    }
+}
+
 static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
 {
     if (!enemy->alive) return;
@@ -107,6 +124,11 @@ static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
         enemy->hp = 0.0f;
         enemy->alive = false;
         ++combat->kills;
+        spawnLoot(combat, enemy->position, LOOT_GOLD,
+                  1 + (combat->kills % 3));
+        if (combat->kills % 4 == 0) {
+            spawnLoot(combat, enemy->position, LOOT_HERB, 1);
+        }
     }
 }
 
@@ -349,6 +371,21 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
         }
     }
 
+    for (i = 0; i < GAME_MAX_LOOT; ++i) {
+        GameLoot *loot = &combat->loot[i];
+        if (!loot->active) continue;
+
+        if (distanceSquared(playerPosition, loot->position) <= 27.0f * 27.0f) {
+            if (loot->type == LOOT_GOLD) {
+                combat->gold += loot->amount;
+            } else {
+                combat->playerHp = fminf(combat->playerMaxHp,
+                                         combat->playerHp + 20.0f);
+            }
+            loot->active = false;
+        }
+    }
+
     for (i = 0; i < combat->enemyCount; ++i) {
         GameEnemy *enemy = &combat->enemies[i];
         Vector2 delta;
@@ -485,6 +522,22 @@ void CombatDrawWorld(const CombatState *combat)
         }
     }
 
+    for (i = 0; i < GAME_MAX_LOOT; ++i) {
+        const GameLoot *loot = &combat->loot[i];
+        if (!loot->active) continue;
+        if (loot->type == LOOT_GOLD) {
+            DrawCircleV(loot->position, 6.0f, (Color){133, 103, 50, 255});
+            DrawCircleV(loot->position, 3.0f, (Color){211, 176, 88, 255});
+        } else {
+            DrawRectangle((int)loot->position.x - 3,
+                          (int)loot->position.y - 7, 6, 14,
+                          (Color){105, 139, 77, 255});
+            DrawRectangle((int)loot->position.x - 7,
+                          (int)loot->position.y - 3, 14, 6,
+                          (Color){105, 139, 77, 255});
+        }
+    }
+
     for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
         const GameProjectile *projectile = &combat->projectiles[i];
         if (!projectile->active) continue;
@@ -535,6 +588,8 @@ void CombatDrawUI(const CombatState *combat)
              (Color){220, 218, 204, 255});
     DrawText(TextFormat("KILLS %d", combat->kills), 14, 91, 12,
              (Color){193, 194, 177, 255});
+    DrawText(TextFormat("GOLD %d", combat->gold), 14, 126, 12,
+             (Color){207, 177, 105, 255});
 
     if (combat->hurtFlash > 0.0f) {
         DrawRectangle(0, 0, width, height,
