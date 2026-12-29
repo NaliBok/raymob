@@ -2,6 +2,7 @@
 #define NBAPP_GAME_H
 
 #include "raylib.h"
+#include "combat.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -37,6 +38,7 @@ typedef struct Game {
     bool joystickActive;
 
     float worldTime;
+    CombatState combat;
 } Game;
 
 void GameInit(Game *game);
