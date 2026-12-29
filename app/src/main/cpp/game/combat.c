@@ -16,6 +16,11 @@ static float clampf(float value, float low, float high)
     return value;
 }
 
+static float incomingDamage(float damage, float defense)
+{
+    return fmaxf(1.0f, damage - defense * 0.7f);
+}
+
 static float lengthSquared(Vector2 v)
 {
     return v.x * v.x + v.y * v.y;
@@ -282,7 +287,7 @@ bool CombatIsDodging(const CombatState *combat)
 
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   Vector2 movement, float deltaTime, float attackDamage,
-                  CharacterWeaponType weaponType)
+                  CharacterWeaponType weaponType, float defense)
 {
     const int screenWidth = GetScreenWidth();
     const int screenHeight = GetScreenHeight();
@@ -365,7 +370,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
             if (combat->invulnerability <= 0.0f &&
                 distanceSquared(projectile->position, playerPosition) < 17.0f * 17.0f) {
                 combat->playerHp = fmaxf(0.0f,
-                    combat->playerHp - projectile->damage);
+                    combat->playerHp - incomingDamage(projectile->damage, defense));
                 combat->hurtFlash = 0.18f;
                 projectile->active = false;
                 --combat->activeProjectiles;
@@ -490,7 +495,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                 combat->invulnerability <= 0.0f &&
                 combat->dodgeTime <= 0.0f) {
                 combat->playerHp = fmaxf(0.0f,
-                    combat->playerHp - enemy->attackDamage);
+                    combat->playerHp - incomingDamage(enemy->attackDamage, defense));
                 combat->hurtFlash = 0.18f;
                 enemy->attackCooldown = enemy->type == ENEMY_BRUTE ? 1.25f : 0.85f;
             }
