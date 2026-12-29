@@ -21,7 +21,8 @@ typedef enum GamePropType {
     GAME_PROP_REED,
     GAME_PROP_RUIN_PILLAR,
     GAME_PROP_GATE,
-    GAME_PROP_LEVER
+    GAME_PROP_LEVER,
+    GAME_PROP_PRESSURE_PLATE
 } GamePropType;
 
 typedef struct GameProp {
@@ -53,6 +54,7 @@ typedef struct Game {
     Vector2 caveEntrance;
     Vector2 dungeonGate;
     Vector2 dungeonLever;
+    Vector2 dungeonPlate;
     bool dungeonGateOpen;
     CombatState combat;
     Character character;
