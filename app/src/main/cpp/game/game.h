@@ -17,7 +17,9 @@ typedef enum GamePropType {
     GAME_PROP_ROCK,
     GAME_PROP_STUMP,
     GAME_PROP_CAMPFIRE,
-    GAME_PROP_CAVE_ENTRANCE
+    GAME_PROP_CAVE_ENTRANCE,
+    GAME_PROP_REED,
+    GAME_PROP_RUIN_PILLAR
 } GamePropType;
 
 typedef struct GameProp {
