@@ -1169,10 +1169,10 @@ void GameUpdate(Game *game, float deltaTime)
                    distanceSquared(game->playerPosition, dungeonExit) <
                    88.0f * 88.0f) {
             game->inDungeon = false;
-            loadOutdoorWorld(game);
             game->playerPosition = (Vector2){
                 game->caveEntrance.x - 90.0f, game->caveEntrance.y
             };
+            loadOutdoorWorld(game);
             {
                 const float hp = game->combat.playerHp;
                 const int kills = game->combat.kills;
