@@ -945,7 +945,7 @@ void GameUpdate(Game *game, float deltaTime)
             addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
             addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
             addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
-            game->playerPosition = ({
+            game->playerPosition = (Vector2){
                 game->caveEntrance.x - 90.0f, game->caveEntrance.y
             };
             {
