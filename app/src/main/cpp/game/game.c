@@ -22,6 +22,7 @@ static void generateDungeon(Game *game);
 static void generateGround(Game *game);
 static void generateProps(Game *game);
 static void addWorldLandmarks(Game *game);
+static void addProp(Game *game, GamePropType type, Vector2 position);
 static void updateFog(Game *game);
 static void drawFogOverlay(const Game *game);
 static void drawDungeonLight(const Game *game);
@@ -70,9 +71,10 @@ typedef struct GameSaveData {
     int inDungeon;
     uint32_t worldSeed;
     int gold;
+    int dungeonGateOpen;
 } GameSaveData;
 
-#define GAME_SAVE_MAGIC 0x4E424734u
+#define GAME_SAVE_MAGIC 0x4E424735u
 
 static void saveGame(const Game *game)
 {
@@ -93,6 +95,7 @@ static void saveGame(const Game *game)
     data.inDungeon = game->inDungeon ? 1 : 0;
     data.worldSeed = game->worldSeed;
     data.gold = game->combat.gold;
+    data.dungeonGateOpen = game->dungeonGateOpen ? 1 : 0;
 
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
@@ -123,7 +126,7 @@ static void loadGame(Game *game)
         game->inDungeon = data->inDungeon != 0;
         if (game->inDungeon) {
             generateDungeon(game);
-            game->propCount = 0;
+            game->dungeonGateOpen = data->dungeonGateOpen != 0;
         }
 
         game->playerPosition.x = clampFloat(data->playerX, PLAYER_RADIUS, maxX);
@@ -322,6 +325,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     if (game->propCount >= GAME_MAX_PROPS) return;
     if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&
         type != GAME_PROP_REED && type != GAME_PROP_RUIN_PILLAR &&
+        type != GAME_PROP_GATE && type != GAME_PROP_LEVER &&
         !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
@@ -332,6 +336,8 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
                    type == GAME_PROP_CAMPFIRE ? 10.0f :
                    type == GAME_PROP_CAVE_ENTRANCE ? 18.0f :
                    type == GAME_PROP_RUIN_PILLAR ? 15.0f :
+                   type == GAME_PROP_GATE ? 18.0f :
+                   type == GAME_PROP_LEVER ? 5.0f :
                    type == GAME_PROP_REED ? 5.0f : 8.0f;
 }
 
@@ -420,6 +426,17 @@ static void generateDungeon(Game *game)
     for (y = 12; y <= 15; ++y) game->tiles[y][26] = TILE_STONE;
     for (x = 28; x <= 31; ++x) game->tiles[32][x] = TILE_STONE;
 
+    game->propCount = 0;
+    game->dungeonGateOpen = false;
+    game->dungeonGate = (Vector2){
+        26.5f * GAME_TILE_SIZE, 20.5f * GAME_TILE_SIZE
+    };
+    game->dungeonLever = (Vector2){
+        29.0f * GAME_TILE_SIZE, 12.0f * GAME_TILE_SIZE
+    };
+    addProp(game, GAME_PROP_GATE, game->dungeonGate);
+    addProp(game, GAME_PROP_LEVER, game->dungeonLever);
+
     /* Optional side chambers vary the dungeon layout while staying connected. */
     randomState = game->worldSeed ^ 0xD06E0A31u;
     if (randomRange(0, 1) != 0) {
@@ -441,6 +458,7 @@ static bool collidesWithProps(const Game *game, Vector2 position)
     for (i = 0; i < game->propCount; ++i) {
         const GameProp *prop = &game->props[i];
         const float radius = PLAYER_RADIUS + prop->radius;
+        if (prop->type == GAME_PROP_GATE && game->dungeonGateOpen) continue;
         if (distanceSquared(position, prop->position) < radius * radius) {
             return true;
         }
@@ -796,6 +814,31 @@ static void drawRuinPillar(const GameProp *prop)
                   (Color){57, 59, 54, 255});
 }
 
+static void drawGate(const GameProp *prop, bool open)
+{
+    const int x = (int)prop->position.x;
+    const int y = (int)prop->position.y;
+
+    DrawRectangle(x - 21, y - 25, 7, 52, (Color){71, 72, 65, 255});
+    DrawRectangle(x + 14, y - 25, 7, 52, (Color){71, 72, 65, 255});
+    if (!open) {
+        DrawRectangle(x - 14, y - 22, 28, 4, (Color){115, 103, 78, 255});
+        DrawRectangle(x - 14, y - 7, 28, 4, (Color){115, 103, 78, 255});
+        DrawRectangle(x - 14, y + 8, 28, 4, (Color){115, 103, 78, 255});
+        DrawRectangle(x - 14, y + 23, 28, 4, (Color){115, 103, 78, 255});
+    }
+}
+
+static void drawLever(const GameProp *prop)
+{
+    const int x = (int)prop->position.x;
+    const int y = (int)prop->position.y;
+
+    DrawRectangle(x - 9, y + 2, 18, 7, (Color){75, 74, 62, 255});
+    DrawLine(x, y + 2, x + 7, y - 15, (Color){142, 113, 74, 255});
+    DrawCircle(x + 7, y - 15, 4.0f, (Color){177, 143, 88, 255});
+}
+
 static void drawStump(const GameProp *prop)
 {
     const float x = prop->position.x;
@@ -897,6 +940,8 @@ static void drawWorld(const Game *game)
             else if (prop->type == GAME_PROP_CAVE_ENTRANCE) drawCaveEntrance(prop);
             else if (prop->type == GAME_PROP_REED) drawReed(prop);
             else if (prop->type == GAME_PROP_RUIN_PILLAR) drawRuinPillar(prop);
+            else if (prop->type == GAME_PROP_GATE) drawGate(prop, game->dungeonGateOpen);
+            else if (prop->type == GAME_PROP_LEVER) drawLever(prop);
             else drawStump(prop);
         }
     }
@@ -1034,7 +1079,6 @@ void GameUpdate(Game *game, float deltaTime)
             memset(game->fogExplored, 0, sizeof(game->fogExplored));
             memset(game->fogVisible, 0, sizeof(game->fogVisible));
             generateDungeon(game);
-            game->propCount = 0;
             game->playerPosition = dungeonExit;
             {
                 const float hp = game->combat.playerHp;
