@@ -15,7 +15,8 @@
 typedef enum GamePropType {
     GAME_PROP_TREE = 0,
     GAME_PROP_ROCK,
-    GAME_PROP_STUMP
+    GAME_PROP_STUMP,
+    GAME_PROP_CAMPFIRE
 } GamePropType;
 
 typedef struct GameProp {
