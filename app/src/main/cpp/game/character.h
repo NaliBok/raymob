@@ -20,6 +20,7 @@ typedef struct CharacterItem {
     int agility;
     int intellect;
     int quantity;
+    int healAmount;
     bool equippable;
 } CharacterItem;
 
@@ -31,6 +32,7 @@ typedef struct Character {
     int equipped[CHARACTER_EQUIPMENT_SLOTS];
     bool inventoryOpen;
     int selectedSlot;
+    int pendingHealing;
 } Character;
 
 void CharacterInit(Character *character);
