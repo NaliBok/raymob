@@ -13,14 +13,17 @@
 #define TILE_MUD   4
 #define TILE_WATER 5
 #define TILE_RUIN  6
+#define TILE_SNOW  7
 
 #define PLAYER_RADIUS 11.0f
 #define PLAYER_SPEED 190.0f
 
 static float clampFloat(float value, float minValue, float maxValue);
 static void generateDungeon(Game *game);
-static void generateGround(Game *game);
 static void generateProps(Game *game);
+static int chunkForPosition(float worldPosition);
+static void loadOutdoorWorld(Game *game);
+static void updateOutdoorWorld(Game *game);
 static void addWorldLandmarks(Game *game);
 static void addProp(Game *game, GamePropType type, Vector2 position);
 static void updateFog(Game *game);
@@ -117,9 +120,6 @@ static void loadGame(Game *game)
     if (data == NULL) return;
 
     if (size == (int)sizeof(GameSaveData) && data->magic == GAME_SAVE_MAGIC) {
-        const float maxX = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE - PLAYER_RADIUS);
-        const float maxY = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE - PLAYER_RADIUS);
-
         game->character.baseStrength = (int)clampFloat(
             (float)data->baseStrength, 1.0f, 100.0f);
         game->character.baseAgility = (int)clampFloat(
@@ -130,18 +130,18 @@ static void loadGame(Game *game)
                           data->worldSeed : 0x91E10DA5u;
         game->inDungeon = data->inDungeon != 0;
         game->dungeonGateOpen = data->dungeonGateOpen != 0;
-
-        generateGround(game);
-        generateProps(game);
-        addWorldLandmarks(game);
+        game->playerPosition = (Vector2){data->playerX, data->playerY};
 
         if (game->inDungeon) {
+            WorldInit(&game->world, game->worldSeed, 0, 0);
+            generateProps(game);
+            addWorldLandmarks(game);
             generateDungeon(game);
             game->dungeonGateOpen = data->dungeonGateOpen != 0;
+        } else {
+            loadOutdoorWorld(game);
         }
 
-        game->playerPosition.x = clampFloat(data->playerX, PLAYER_RADIUS, maxX);
-        game->playerPosition.y = clampFloat(data->playerY, PLAYER_RADIUS, maxY);
         memcpy(game->fogExplored, data->fogExplored, sizeof(game->fogExplored));
         memset(game->fogVisible, 0, sizeof(game->fogVisible));
 
