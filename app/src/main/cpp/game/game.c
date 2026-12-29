@@ -371,6 +371,8 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
 
 static void addWorldLandmarks(Game *game)
 {
+    if (!WorldHasChunk(&game->world, 0, 0)) return;
+
     addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
         24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
         24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
