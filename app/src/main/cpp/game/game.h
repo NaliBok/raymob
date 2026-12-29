@@ -19,7 +19,9 @@ typedef enum GamePropType {
     GAME_PROP_CAMPFIRE,
     GAME_PROP_CAVE_ENTRANCE,
     GAME_PROP_REED,
-    GAME_PROP_RUIN_PILLAR
+    GAME_PROP_RUIN_PILLAR,
+    GAME_PROP_GATE,
+    GAME_PROP_LEVER
 } GamePropType;
 
 typedef struct GameProp {
@@ -49,6 +51,9 @@ typedef struct Game {
     float saveTimer;
     bool inDungeon;
     Vector2 caveEntrance;
+    Vector2 dungeonGate;
+    Vector2 dungeonLever;
+    bool dungeonGateOpen;
     CombatState combat;
     Character character;
 } Game;
