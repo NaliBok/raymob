@@ -242,7 +242,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     GameProp *prop;
 
     if (game->propCount >= GAME_MAX_PROPS) return;
-    if (!propPositionAllowed(game, position)) return;
+    if (type != GAME_PROP_CAMPFIRE && !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
     prop->position = position;
