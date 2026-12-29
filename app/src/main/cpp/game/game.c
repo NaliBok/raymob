@@ -300,51 +300,43 @@ static void generateGround(Game *game)
 
 static bool propPositionAllowed(const Game *game, Vector2 position)
 {
-    const float tile = (float)GAME_TILE_SIZE;
-    const float centerX = 24.0f * tile + tile * 0.5f;
-    const float centerY = 24.0f * tile + tile * 0.5f;
+    const float tileSize = (float)GAME_TILE_SIZE;
+    const int tileX = (int)floorf(position.x / tileSize);
+    const int tileY = (int)floorf(position.y / tileSize);
+    const uint8_t tile = WorldGetTile(&game->world, tileX, tileY);
+    const float centerX = 24.5f * tileSize;
+    const float centerY = 24.5f * tileSize;
     const float dx = position.x - centerX;
     const float dy = position.y - centerY;
+    int i;
 
-    if (dx * dx + dy * dy < 235.0f * 235.0f) return false;
+    if (tile == TILE_WATER || tile == TILE_WALL || tile == TILE_PATH) return false;
 
-    {
-        const float fireX = centerX - 230.0f;
-        const float fireY = centerY - 160.0f;
-        const float fireDx = position.x - fireX;
-        const float fireDy = position.y - fireY;
-        if (fireDx * fireDx + fireDy * fireDy < 92.0f * 92.0f) return false;
-    }
+    if (tileX >= 0 && tileX < GAME_MAP_WIDTH &&
+        tileY >= 0 && tileY < GAME_MAP_HEIGHT) {
+        if (dx * dx + dy * dy < 235.0f * 235.0f) return false;
 
-    {
-        const float caveX = 32.5f * tile;
-        const float caveY = 24.5f * tile;
-        const float caveDx = position.x - caveX;
-        const float caveDy = position.y - caveY;
-        if (caveDx * caveDx + caveDy * caveDy < 100.0f * 100.0f) return false;
-    }
+        {
+            const float fireX = centerX - 230.0f;
+            const float fireY = centerY - 160.0f;
+            const float fireDx = position.x - fireX;
+            const float fireDy = position.y - fireY;
+            if (fireDx * fireDx + fireDy * fireDy < 92.0f * 92.0f) return false;
+        }
 
-    {
-        int i;
-        for (i = 0; i < game->propCount; ++i) {
-            const float dxProp = position.x - game->props[i].position.x;
-            const float dyProp = position.y - game->props[i].position.y;
-            if (dxProp * dxProp + dyProp * dyProp < 39.0f * 39.0f) return false;
+        {
+            const float caveX = 32.5f * tileSize;
+            const float caveY = 24.5f * tileSize;
+            const float caveDx = position.x - caveX;
+            const float caveDy = position.y - caveY;
+            if (caveDx * caveDx + caveDy * caveDy < 100.0f * 100.0f) return false;
         }
     }
 
-    {
-        const int tileX = (int)(position.x / tile);
-        const int tileY = (int)(position.y / tile);
-        if (tileX < 1 || tileY < 1 ||
-            tileX >= GAME_MAP_WIDTH - 1 ||
-            tileY >= GAME_MAP_HEIGHT - 1) return false;
-
-        if (game->tiles[tileY][tileX] == TILE_PATH ||
-            game->tiles[tileY][tileX] == TILE_STONE ||
-            game->tiles[tileY][tileX] == TILE_MUD ||
-            game->tiles[tileY][tileX] == TILE_WATER ||
-            game->tiles[tileY][tileX] == TILE_RUIN) return false;
+    for (i = 0; i < game->propCount; ++i) {
+        const float dxProp = position.x - game->props[i].position.x;
+        const float dyProp = position.y - game->props[i].position.y;
+        if (dxProp * dxProp + dyProp * dyProp < 39.0f * 39.0f) return false;
     }
 
     return true;
@@ -402,23 +394,72 @@ static void addWorldLandmarks(Game *game)
 
 static void generateProps(Game *game)
 {
-    int attempt;
+    int chunkIndex;
 
     game->propCount = 0;
-    randomState = game->worldSeed != 0u ? game->worldSeed : 0x91E10DA5u;
+    for (chunkIndex = 0; chunkIndex < WORLD_ACTIVE_CHUNKS; ++chunkIndex) {
+        const WorldChunk *chunk = &game->world.chunks[chunkIndex];
+        int attempt;
 
-    for (attempt = 0; attempt < 520 && game->propCount < 78; ++attempt) {
-        const int tileX = randomRange(2, GAME_MAP_WIDTH - 3);
-        const int tileY = randomRange(2, GAME_MAP_HEIGHT - 3);
-        const int roll = randomRange(0, 99);
-        const Vector2 position = {
-            (float)tileX * GAME_TILE_SIZE + randomFloat(12.0f, 36.0f),
-            (float)tileY * GAME_TILE_SIZE + randomFloat(12.0f, 36.0f)
-        };
+        if (!chunk->valid) continue;
+        randomState = WorldChunkSeed(&game->world, chunk->chunkX, chunk->chunkY);
 
-        if (roll < 72) addProp(game, GAME_PROP_TREE, position);
-        else if (roll < 94) addProp(game, GAME_PROP_ROCK, position);
-        else addProp(game, GAME_PROP_STUMP, position);
+        for (attempt = 0; attempt < 18 && game->propCount < 78; ++attempt) {
+            const int localX = randomRange(2, WORLD_CHUNK_TILES - 3);
+            const int localY = randomRange(2, WORLD_CHUNK_TILES - 3);
+            const int tileX = chunk->chunkX * WORLD_CHUNK_TILES + localX;
+            const int tileY = chunk->chunkY * WORLD_CHUNK_TILES + localY;
+            const uint8_t tile = WorldGetTile(&game->world, tileX, tileY);
+            const int roll = randomRange(0, 99);
+            const Vector2 position = {
+                (float)tileX * GAME_TILE_SIZE + randomFloat(12.0f, 36.0f),
+                (float)tileY * GAME_TILE_SIZE + randomFloat(12.0f, 36.0f)
+            };
+
+            if (!propPositionAllowed(game, position)) continue;
+
+            if (tile == TILE_GRASS) {
+                if (roll < 62) addProp(game, GAME_PROP_TREE, position);
+                else if (roll < 91) addProp(game, GAME_PROP_ROCK, position);
+                else addProp(game, GAME_PROP_STUMP, position);
+            } else if (tile == TILE_MUD) {
+                if (roll < 72) addProp(game, GAME_PROP_REED, position);
+            } else if (tile == TILE_SNOW || tile == TILE_STONE) {
+                if (roll < 76) addProp(game, GAME_PROP_ROCK, position);
+            } else if (tile == TILE_RUIN) {
+                if (roll < 28) addProp(game, GAME_PROP_RUIN_PILLAR, position);
+            }
+        }
+    }
+}
+
+static int chunkForPosition(float worldPosition)
+{
+    const int tile = (int)floorf(worldPosition / (float)GAME_TILE_SIZE);
+    int chunk = tile / WORLD_CHUNK_TILES;
+
+    if (tile < 0 && tile % WORLD_CHUNK_TILES != 0) --chunk;
+    return chunk;
+}
+
+static void loadOutdoorWorld(Game *game)
+{
+    const int chunkX = chunkForPosition(game->playerPosition.x);
+    const int chunkY = chunkForPosition(game->playerPosition.y);
+
+    WorldInit(&game->world, game->worldSeed, chunkX, chunkY);
+    generateProps(game);
+    addWorldLandmarks(game);
+}
+
+static void updateOutdoorWorld(Game *game)
+{
+    const int chunkX = chunkForPosition(game->playerPosition.x);
+    const int chunkY = chunkForPosition(game->playerPosition.y);
+
+    if (WorldUpdate(&game->world, chunkX, chunkY)) {
+        generateProps(game);
+        addWorldLandmarks(game);
     }
 }
 
