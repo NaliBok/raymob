@@ -7,6 +7,12 @@
 #define GAME_MAX_ENEMIES 24
 #define GAME_MAX_PROJECTILES 160
 
+typedef enum EnemyType {
+    ENEMY_GOBLIN = 0,
+    ENEMY_SKELETON,
+    ENEMY_BRUTE
+} EnemyType;
+
 typedef struct GameEnemy {
     Vector2 position;
     Vector2 velocity;
@@ -14,6 +20,10 @@ typedef struct GameEnemy {
     float attackCooldown;
     float hitFlash;
     float radius;
+    EnemyType type;
+    float attackRange;
+    float moveSpeed;
+    float attackDamage;
     bool alive;
 } GameEnemy;
 
@@ -22,6 +32,7 @@ typedef struct GameProjectile {
     Vector2 velocity;
     float life;
     float damage;
+    bool hostile;
     bool active;
 } GameProjectile;
 
@@ -47,6 +58,7 @@ typedef struct CombatState {
 } CombatState;
 
 void CombatInit(CombatState *combat, Vector2 spawn);
+void CombatInitDungeon(CombatState *combat, Vector2 spawn);
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   Vector2 movement, float deltaTime, float attackDamage);
 void CombatDrawWorld(const CombatState *combat);
