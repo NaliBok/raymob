@@ -269,6 +269,55 @@ void CombatInit(CombatState *combat, Vector2 spawn)
     spawnEnemyGroup(combat, spawn, false);
 }
 
+void CombatSpawnChunkEncounter(CombatState *combat, Vector2 spawn,
+                               int biome, uint32_t seed)
+{
+    static const Vector2 offsets[5] = {
+        {-44.0f, -22.0f}, {-12.0f, -48.0f}, {34.0f, -28.0f},
+        {-30.0f, 27.0f}, {29.0f, 43.0f}
+    };
+    int living = 0;
+    int i;
+    const int count = 3 + (int)(seed % 3u);
+
+    if (combat == NULL) return;
+    for (i = 0; i < combat->enemyCount; ++i) {
+        if (combat->enemies[i].alive) ++living;
+    }
+    if (living > 0) return;
+
+    combat->enemyCount = count;
+    for (i = 0; i < count; ++i) {
+        GameEnemy *enemy = &combat->enemies[i];
+        if (biome == 1) enemy->type = i == count - 1 ? ENEMY_BRUTE : ENEMY_SKELETON;
+        else if (biome == 2) enemy->type = ENEMY_BRUTE;
+        else if (biome == 3) enemy->type = ENEMY_WOLF;
+        else if (biome == 4) enemy->type = i < 2 ? ENEMY_SKELETON : ENEMY_BRUTE;
+        else enemy->type = ENEMY_GOBLIN;
+
+        enemy->position = (Vector2){
+            spawn.x + offsets[i].x,
+            spawn.y + offsets[i].y
+        };
+        enemy->velocity = (Vector2){0.0f, 0.0f};
+        enemy->hp = enemy->type == ENEMY_SKELETON ? 34.0f :
+                    enemy->type == ENEMY_BRUTE ? 88.0f :
+                    enemy->type == ENEMY_WOLF ? 36.0f : 42.0f;
+        enemy->maxHp = enemy->hp;
+        enemy->attackCooldown = 0.4f + (float)i * 0.19f;
+        enemy->hitFlash = 0.0f;
+        enemy->radius = enemy->type == ENEMY_BRUTE ? 16.0f : 12.0f;
+        enemy->attackRange = enemy->type == ENEMY_SKELETON ? 230.0f : 31.0f;
+        enemy->moveSpeed = enemy->type == ENEMY_BRUTE ? 43.0f :
+                           enemy->type == ENEMY_SKELETON ? 48.0f :
+                           enemy->type == ENEMY_WOLF ? 88.0f : ENEMY_SPEED;
+        enemy->attackDamage = enemy->type == ENEMY_BRUTE ? 16.0f :
+                              enemy->type == ENEMY_SKELETON ? 7.0f :
+                              enemy->type == ENEMY_WOLF ? 10.0f : 9.0f;
+        enemy->alive = true;
+    }
+}
+
 void CombatInitDungeon(CombatState *combat, Vector2 spawn)
 {
     if (combat == NULL) return;
@@ -546,6 +595,7 @@ void CombatDrawWorld(const CombatState *combat)
             (Color){222, 190, 151, 255} :
             enemy->type == ENEMY_SKELETON ? (Color){170, 170, 155, 255} :
             enemy->type == ENEMY_BOSS ? (Color){128, 57, 48, 255} :
+            enemy->type == ENEMY_WOLF ? (Color){88, 91, 83, 255} :
             enemy->type == ENEMY_BRUTE ? (Color){111, 69, 57, 255} :
                                          (Color){103, 119, 77, 255};
         if (!enemy->alive) continue;
