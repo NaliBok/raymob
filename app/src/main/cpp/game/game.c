@@ -780,7 +780,10 @@ void GameUpdate(Game *game, float deltaTime)
 {
     Vector2 movement;
     Vector2 nextPosition;
+    Vector2 enemyPrevious[GAME_MAX_ENEMIES];
     float step;
+    int previousEnemyCount = 0;
+    int i;
 
     if (game == NULL) return;
 
@@ -889,9 +892,35 @@ void GameUpdate(Game *game, float deltaTime)
     }
 
     if (!game->character.inventoryOpen) {
+        previousEnemyCount = game->combat.enemyCount;
+        if (previousEnemyCount > GAME_MAX_ENEMIES) {
+            previousEnemyCount = GAME_MAX_ENEMIES;
+        }
+        for (i = 0; i < previousEnemyCount; ++i) {
+            enemyPrevious[i] = game->combat.enemies[i].position;
+        }
+
         CombatUpdate(&game->combat, game->playerPosition, movement, deltaTime,
                      CharacterAttackDamage(&game->character),
                      CharacterAttackMode(&game->character));
+
+        for (i = 0; i < previousEnemyCount; ++i) {
+            GameEnemy *enemy = &game->combat.enemies[i];
+            if (enemy->alive && collidesAt(game, enemy->position)) {
+                enemy->position = enemyPrevious[i];
+                enemy->velocity = (Vector2){0.0f, 0.0f};
+            }
+        }
+
+        for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+            GameProjectile *projectile = &game->combat.projectiles[i];
+            if (projectile->active && collidesAt(game, projectile->position)) {
+                projectile->active = false;
+                if (game->combat.activeProjectiles > 0) {
+                    --game->combat.activeProjectiles;
+                }
+            }
+        }
     }
 
     if (game->saveTimer >= 10.0f) {
