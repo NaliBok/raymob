@@ -85,7 +85,7 @@ void CombatInit(CombatState *combat, Vector2 spawn);
 void CombatInitDungeon(CombatState *combat, Vector2 spawn);
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   Vector2 movement, float deltaTime, float attackDamage,
-                  CharacterWeaponType weaponType);
+                  CharacterWeaponType weaponType, float defense);
 void CombatDrawWorld(const CombatState *combat);
 void CombatDrawUI(const CombatState *combat);
 bool CombatIsDodging(const CombatState *combat);
