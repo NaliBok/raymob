@@ -358,12 +358,13 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&
         type != GAME_PROP_REED && type != GAME_PROP_RUIN_PILLAR &&
         type != GAME_PROP_GATE && type != GAME_PROP_LEVER &&
-        type != GAME_PROP_PRESSURE_PLATE &&
+        type != GAME_PROP_PRESSURE_PLATE && type != GAME_PROP_SPIKE_TRAP &&
         !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
     prop->position = position;
     prop->type = type;
+    prop->cooldown = 0.0f;
     prop->radius = type == GAME_PROP_TREE ? 13.0f :
                    type == GAME_PROP_ROCK ? 15.0f :
                    type == GAME_PROP_CAMPFIRE ? 10.0f :
@@ -372,6 +373,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
                    type == GAME_PROP_GATE ? 18.0f :
                    type == GAME_PROP_LEVER ? 5.0f :
                    type == GAME_PROP_PRESSURE_PLATE ? 0.0f :
+                   type == GAME_PROP_SPIKE_TRAP ? 0.0f :
                    type == GAME_PROP_REED ? 5.0f : 8.0f;
 }
 
@@ -474,6 +476,10 @@ static void generateDungeon(Game *game)
     addProp(game, GAME_PROP_GATE, game->dungeonGate);
     addProp(game, GAME_PROP_LEVER, game->dungeonLever);
     addProp(game, GAME_PROP_PRESSURE_PLATE, game->dungeonPlate);
+    addProp(game, GAME_PROP_SPIKE_TRAP,
+            (Vector2){22.0f * GAME_TILE_SIZE, 29.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_SPIKE_TRAP,
+            (Vector2){30.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
 
     /* Optional side chambers vary the dungeon layout while staying connected. */
     randomState = game->worldSeed ^ 0xD06E0A31u;
@@ -497,7 +503,8 @@ static bool collidesWithProps(const Game *game, Vector2 position)
         const GameProp *prop = &game->props[i];
         const float radius = PLAYER_RADIUS + prop->radius;
         if (prop->type == GAME_PROP_GATE && game->dungeonGateOpen) continue;
-        if (prop->type == GAME_PROP_PRESSURE_PLATE) continue;
+        if (prop->type == GAME_PROP_PRESSURE_PLATE ||
+            prop->type == GAME_PROP_SPIKE_TRAP) continue;
         if (distanceSquared(position, prop->position) < radius * radius) {
             return true;
         }
@@ -891,6 +898,26 @@ static void drawPressurePlate(const GameProp *prop)
     DrawLine(x - 8, y, x + 8, y, (Color){163, 143, 102, 255});
 }
 
+static void drawSpikeTrap(const GameProp *prop)
+{
+    const int x = (int)prop->position.x;
+    const int y = (int)prop->position.y;
+    const bool raised = prop->cooldown <= 0.0f;
+    const int height = raised ? 13 : 4;
+    int i;
+
+    DrawRectangle(x - 19, y + 3, 38, 7, (Color){48, 47, 42, 255});
+    for (i = -2; i <= 2; ++i) {
+        const int px = x + i * 7;
+        DrawTriangle(
+            (Vector2){(float)(px - 4), (float)(y + 4)},
+            (Vector2){(float)px, (float)(y - height)},
+            (Vector2){(float)(px + 4), (float)(y + 4)},
+            raised ? (Color){137, 139, 128, 255} :
+                     (Color){78, 80, 72, 255});
+    }
+}
+
 static void drawStump(const GameProp *prop)
 {
     const float x = prop->position.x;
@@ -995,6 +1022,7 @@ static void drawWorld(const Game *game)
             else if (prop->type == GAME_PROP_GATE) drawGate(prop, game->dungeonGateOpen);
             else if (prop->type == GAME_PROP_LEVER) drawLever(prop);
             else if (prop->type == GAME_PROP_PRESSURE_PLATE) drawPressurePlate(prop);
+            else if (prop->type == GAME_PROP_SPIKE_TRAP) drawSpikeTrap(prop);
             else drawStump(prop);
         }
     }
@@ -1181,6 +1209,18 @@ void GameUpdate(Game *game, float deltaTime)
     if (game->inDungeon &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 25.0f * 25.0f) {
         game->dungeonGateOpen = true;
+    }
+
+    for (i = 0; i < game->propCount; ++i) {
+        GameProp *prop = &game->props[i];
+        if (prop->type != GAME_PROP_SPIKE_TRAP) continue;
+        prop->cooldown = fmaxf(0.0f, prop->cooldown - deltaTime);
+        if (game->inDungeon && prop->cooldown <= 0.0f &&
+            distanceSquared(game->playerPosition, prop->position) < 23.0f * 23.0f) {
+            game->combat.playerHp = fmaxf(0.0f, game->combat.playerHp - 12.0f);
+            game->combat.hurtFlash = 0.18f;
+            prop->cooldown = 1.15f;
+        }
     }
 
     step = CharacterMoveSpeed(&game->character) * deltaTime *
