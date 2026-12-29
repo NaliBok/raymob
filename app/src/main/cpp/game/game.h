@@ -22,13 +22,15 @@ typedef enum GamePropType {
     GAME_PROP_RUIN_PILLAR,
     GAME_PROP_GATE,
     GAME_PROP_LEVER,
-    GAME_PROP_PRESSURE_PLATE
+    GAME_PROP_PRESSURE_PLATE,
+    GAME_PROP_SPIKE_TRAP
 } GamePropType;
 
 typedef struct GameProp {
     Vector2 position;
     GamePropType type;
     float radius;
+    float cooldown;
 } GameProp;
 
 typedef struct Game {
