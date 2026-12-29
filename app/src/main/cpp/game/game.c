@@ -119,9 +119,6 @@ static void loadGame(Game *game)
         generateProps(game);
         addWorldLandmarks(game);
         game->inDungeon = data->inDungeon != 0;
-        game->combat.kills = data->kills < 0 ? 0 : data->kills;
-        game->combat.gold = data->gold < 0 ? 0 : data->gold;
-
         if (game->inDungeon) {
             generateDungeon(game);
             game->propCount = 0;
@@ -1000,6 +997,8 @@ void GameUpdate(Game *game, float deltaTime)
 
     if (game->combat.playerHp <= 0.0f) {
         if (IsKeyPressed(KEY_R)) {
+            const int savedKills = game->combat.kills;
+            const int savedGold = game->combat.gold;
             game->playerPosition = (Vector2){
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
@@ -1012,7 +1011,10 @@ void GameUpdate(Game *game, float deltaTime)
                 game->playerPosition.x - 230.0f,
                 game->playerPosition.y - 160.0f
             });
+            game->combat.kills = savedKills;
+            game->combat.gold = savedGold;
         }
+        updateFog(game);
         updateCamera(game);
         return;
     }
