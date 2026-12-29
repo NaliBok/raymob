@@ -32,7 +32,8 @@ static void drawDungeonLight(const Game *game);
 
 typedef struct RenderItem {
     float sortY;
-    int propIndex;
+    int index;
+    int kind;
 } RenderItem;
 
 static const Color COLOR_BACKGROUND = {12, 15, 13, 255};
@@ -948,7 +949,7 @@ static void drawWorld(const Game *game)
     int maxX = (int)floorf((game->playerPosition.x + halfWidth) / GAME_TILE_SIZE) + 1;
     int minY = (int)floorf((game->playerPosition.y - halfHeight) / GAME_TILE_SIZE) - 1;
     int maxY = (int)floorf((game->playerPosition.y + halfHeight) / GAME_TILE_SIZE) + 1;
-    RenderItem items[GAME_MAX_PROPS + 1];
+    RenderItem items[GAME_MAX_PROPS + GAME_MAX_ENEMIES + 1];
     int itemCount = 0;
     int x;
     int y;
@@ -980,22 +981,42 @@ static void drawWorld(const Game *game)
             continue;
         }
 
-        items[itemCount].sortY = prop->position.y + 12.0f;
-        items[itemCount].propIndex = i;
+        items[itemCount].sortY = prop->position.y + prop->radius;
+        items[itemCount].index = i;
+        items[itemCount].kind = 0;
+        ++itemCount;
+    }
+
+    for (i = 0; i < game->combat.enemyCount; ++i) {
+        const GameEnemy *enemy = &game->combat.enemies[i];
+        if (!enemy->alive ||
+            enemy->position.x < game->playerPosition.x - halfWidth - 64.0f ||
+            enemy->position.x > game->playerPosition.x + halfWidth + 64.0f ||
+            enemy->position.y < game->playerPosition.y - halfHeight - 64.0f ||
+            enemy->position.y > game->playerPosition.y + halfHeight + 64.0f) {
+            continue;
+        }
+
+        items[itemCount].sortY = enemy->position.y + enemy->radius;
+        items[itemCount].index = i;
+        items[itemCount].kind = 2;
         ++itemCount;
     }
 
     items[itemCount].sortY = game->playerPosition.y + 8.0f;
-    items[itemCount].propIndex = -1;
+    items[itemCount].index = -1;
+    items[itemCount].kind = 1;
     ++itemCount;
 
     sortRenderItems(items, itemCount);
 
     for (i = 0; i < itemCount; ++i) {
-        if (items[i].propIndex < 0) {
+        if (items[i].kind == 1) {
             drawPlayer(game);
+        } else if (items[i].kind == 2) {
+            CombatDrawEnemy(&game->combat, items[i].index);
         } else {
-            const GameProp *prop = &game->props[items[i].propIndex];
+            const GameProp *prop = &game->props[items[i].index];
             if (prop->type == GAME_PROP_TREE) drawTree(prop);
             else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
             else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);
