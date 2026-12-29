@@ -1163,14 +1163,44 @@ void GameUpdate(Game *game, float deltaTime)
     }
 
     if (game->combat.playerHp <= 0.0f) {
-        if (IsKeyPressed(KEY_R)) {
+        const int screenWidth = GetScreenWidth();
+        const int screenHeight = GetScreenHeight();
+        const int buttonX = screenWidth / 2 - 105;
+        const int buttonY = screenHeight / 2 + 35;
+        bool restartRequested = IsKeyPressed(KEY_R);
+        int touchIndex;
+
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            const Vector2 mouse = GetMousePosition();
+            if (mouse.x >= (float)buttonX && mouse.x <= (float)(buttonX + 210) &&
+                mouse.y >= (float)buttonY && mouse.y <= (float)(buttonY + 52)) {
+                restartRequested = true;
+            }
+        }
+
+        if (IsGestureDetected(GESTURE_TAP)) {
+            for (touchIndex = 0; touchIndex < GetTouchPointCount(); ++touchIndex) {
+                const Vector2 touch = GetTouchPosition(touchIndex);
+                if (touch.x >= (float)buttonX &&
+                    touch.x <= (float)(buttonX + 210) &&
+                    touch.y >= (float)buttonY &&
+                    touch.y <= (float)(buttonY + 52)) {
+                    restartRequested = true;
+                    break;
+                }
+            }
+        }
+
+        if (restartRequested) {
             const int savedKills = game->combat.kills;
             const int savedGold = game->combat.gold;
+
             game->playerPosition = (Vector2){
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
             };
             game->inDungeon = false;
+            game->dungeonGateOpen = false;
             loadOutdoorWorld(game);
             CombatInit(&game->combat, (Vector2){
                 game->playerPosition.x - 230.0f,
@@ -1178,8 +1208,10 @@ void GameUpdate(Game *game, float deltaTime)
             });
             game->combat.kills = savedKills;
             game->combat.gold = savedGold;
+            game->saveTimer = 0.0f;
+            saveGame(game);
         }
-        updateFog(game);
+
         updateCamera(game);
         return;
     }
