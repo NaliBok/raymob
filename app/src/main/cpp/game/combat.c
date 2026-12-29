@@ -570,6 +570,72 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
     (void)abilityButton;
 }
 
+void CombatDrawEnemy(const CombatState *combat, int enemyIndex)
+{
+    const GameEnemy *enemy;
+    Color body;
+
+    if (combat == NULL || enemyIndex < 0 ||
+        enemyIndex >= combat->enemyCount) return;
+
+    enemy = &combat->enemies[enemyIndex];
+    if (!enemy->alive) return;
+
+    body = enemy->hitFlash > 0.0f ?
+        (Color){222, 190, 151, 255} :
+        enemy->type == ENEMY_SKELETON ? (Color){170, 170, 155, 255} :
+        enemy->type == ENEMY_BOSS ? (Color){128, 57, 48, 255} :
+        enemy->type == ENEMY_WOLF ? (Color){88, 91, 83, 255} :
+        enemy->type == ENEMY_BRUTE ? (Color){111, 69, 57, 255} :
+                                     (Color){103, 119, 77, 255};
+
+    DrawEllipse((int)enemy->position.x, (int)(enemy->position.y + 8.0f),
+                13.0f, 6.0f, (Color){0, 0, 0, 90});
+    DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 3.0f),
+               enemy->radius, (Color){45, 50, 37, 255});
+    DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 5.0f),
+               enemy->radius - 3.0f, body);
+    if (enemy->type == ENEMY_BOSS) {
+        DrawTriangle(
+            (Vector2){enemy->position.x - 17.0f, enemy->position.y - 18.0f},
+            (Vector2){enemy->position.x - 12.0f, enemy->position.y - 34.0f},
+            (Vector2){enemy->position.x - 4.0f, enemy->position.y - 18.0f},
+            (Color){75, 43, 36, 255});
+        DrawTriangle(
+            (Vector2){enemy->position.x + 17.0f, enemy->position.y - 18.0f},
+            (Vector2){enemy->position.x + 12.0f, enemy->position.y - 34.0f},
+            (Vector2){enemy->position.x + 4.0f, enemy->position.y - 18.0f},
+            (Color){75, 43, 36, 255});
+    }
+    DrawRectangle((int)(enemy->position.x - 7.0f),
+                  (int)(enemy->position.y + 1.0f), 14, 8,
+                  (Color){62, 72, 48, 255});
+    DrawCircle((int)(enemy->position.x - 3.0f),
+               (int)(enemy->position.y - 6.0f), 1.5f,
+               (Color){205, 190, 142, 255});
+    DrawCircle((int)(enemy->position.x + 3.0f),
+               (int)(enemy->position.y - 6.0f), 1.5f,
+               (Color){205, 190, 142, 255});
+
+    if (enemy->type == ENEMY_BOSS) {
+        DrawText("CRYPT WARDEN",
+                 (int)enemy->position.x - 42,
+                 (int)(enemy->position.y - enemy->radius - 23.0f),
+                 10, (Color){210, 185, 157, 255});
+    }
+
+    if (enemy->hp < enemy->maxHp) {
+        const int barWidth = enemy->type == ENEMY_BOSS ? 48 : 30;
+        DrawRectangle((int)(enemy->position.x - (float)barWidth * 0.5f),
+                      (int)(enemy->position.y - enemy->radius - 9.0f), barWidth, 4,
+                      (Color){40, 35, 31, 230});
+        DrawRectangle((int)(enemy->position.x - (float)barWidth * 0.5f),
+                      (int)(enemy->position.y - enemy->radius - 9.0f),
+                      (int)((float)barWidth * enemy->hp / enemy->maxHp), 4,
+                      (Color){151, 69, 53, 255});
+    }
+}
+
 void CombatDrawWorld(const CombatState *combat)
 {
     int i;
@@ -602,63 +668,6 @@ void CombatDrawWorld(const CombatState *combat)
         DrawLineEx(start, endB, 4.0f, slashColor);
     }
 
-    for (i = 0; i < combat->enemyCount; ++i) {
-        const GameEnemy *enemy = &combat->enemies[i];
-        const Color body = enemy->hitFlash > 0.0f ?
-            (Color){222, 190, 151, 255} :
-            enemy->type == ENEMY_SKELETON ? (Color){170, 170, 155, 255} :
-            enemy->type == ENEMY_BOSS ? (Color){128, 57, 48, 255} :
-            enemy->type == ENEMY_WOLF ? (Color){88, 91, 83, 255} :
-            enemy->type == ENEMY_BRUTE ? (Color){111, 69, 57, 255} :
-                                         (Color){103, 119, 77, 255};
-        if (!enemy->alive) continue;
-
-        DrawEllipse((int)enemy->position.x, (int)(enemy->position.y + 8.0f),
-                    13.0f, 6.0f, (Color){0, 0, 0, 90});
-        DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 3.0f),
-                   enemy->radius, (Color){45, 50, 37, 255});
-        DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 5.0f),
-                   enemy->radius - 3.0f, body);
-        if (enemy->type == ENEMY_BOSS) {
-            DrawTriangle(
-                (Vector2){enemy->position.x - 17.0f, enemy->position.y - 18.0f},
-                (Vector2){enemy->position.x - 12.0f, enemy->position.y - 34.0f},
-                (Vector2){enemy->position.x - 4.0f, enemy->position.y - 18.0f},
-                (Color){75, 43, 36, 255});
-            DrawTriangle(
-                (Vector2){enemy->position.x + 17.0f, enemy->position.y - 18.0f},
-                (Vector2){enemy->position.x + 12.0f, enemy->position.y - 34.0f},
-                (Vector2){enemy->position.x + 4.0f, enemy->position.y - 18.0f},
-                (Color){75, 43, 36, 255});
-        }
-        DrawRectangle((int)(enemy->position.x - 7.0f),
-                      (int)(enemy->position.y + 1.0f), 14, 8,
-                      (Color){62, 72, 48, 255});
-        DrawCircle((int)(enemy->position.x - 3.0f),
-                   (int)(enemy->position.y - 6.0f), 1.5f,
-                   (Color){205, 190, 142, 255});
-        DrawCircle((int)(enemy->position.x + 3.0f),
-                   (int)(enemy->position.y - 6.0f), 1.5f,
-                   (Color){205, 190, 142, 255});
-
-        if (enemy->type == ENEMY_BOSS) {
-            DrawText("CRYPT WARDEN",
-                     (int)enemy->position.x - 42,
-                     (int)(enemy->position.y - enemy->radius - 23.0f),
-                     10, (Color){210, 185, 157, 255});
-        }
-
-        if (enemy->hp < enemy->maxHp) {
-            const int barWidth = enemy->type == ENEMY_BOSS ? 48 : 30;
-            DrawRectangle((int)(enemy->position.x - (float)barWidth * 0.5f),
-                          (int)(enemy->position.y - enemy->radius - 9.0f), barWidth, 4,
-                          (Color){40, 35, 31, 230});
-            DrawRectangle((int)(enemy->position.x - (float)barWidth * 0.5f),
-                          (int)(enemy->position.y - enemy->radius - 9.0f),
-                          (int)((float)barWidth * enemy->hp / enemy->maxHp), 4,
-                          (Color){151, 69, 53, 255});
-        }
-    }
 
     for (i = 0; i < GAME_MAX_LOOT; ++i) {
         const GameLoot *loot = &combat->loot[i];
