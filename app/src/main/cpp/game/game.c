@@ -1382,14 +1382,14 @@ void GameDraw(const Game *game)
     drawHud(game);
     if (game->inDungeon &&
         distanceSquared(game->playerPosition, game->dungeonLever) < 120.0f * 120.0f) {
-        DrawText("E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
+        DrawText("TAP / E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 100.0f * 100.0f) {
         DrawText("STEP ON PLATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon) {
-        DrawText("E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
+        DrawText("TAP / E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
     } else {
-        DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+        DrawText("TAP / E: ENTER CAVE", 14, 58, 12, COLOR_UI);
     }
     DrawText(TextFormat("WEAPON %s", CharacterWeaponName(
                  CharacterAttackMode(&game->character))),
