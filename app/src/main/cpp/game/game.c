@@ -75,7 +75,7 @@ typedef struct GameSaveData {
     CombatState combat;
 } GameSaveData;
 
-#define GAME_SAVE_MAGIC 0x4E424737u
+#define GAME_SAVE_MAGIC 0x4E424738u
 
 static void saveGame(const Game *game)
 {
