@@ -97,9 +97,9 @@ static void loadGame(Game *game)
         const float maxY = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE - PLAYER_RADIUS);
         const float savedHp = data->playerHp;
 
-        game->character.baseStrength = clampFloat((float)data->baseStrength, 1.0f, 100.0f);
-        game->character.baseAgility = clampFloat((float)data->baseAgility, 1.0f, 100.0f);
-        game->character.baseIntellect = clampFloat((float)data->baseIntellect, 1.0f, 100.0f);
+        game->character.baseStrength = (int)clampFloat((float)data->baseStrength, 1.0f, 100.0f);
+        game->character.baseAgility = (int)clampFloat((float)data->baseAgility, 1.0f, 100.0f);
+        game->character.baseIntellect = (int)clampFloat((float)data->baseIntellect, 1.0f, 100.0f);
         game->inDungeon = data->inDungeon != 0;
         game->combat.kills = data->kills < 0 ? 0 : data->kills;
 
@@ -111,10 +111,14 @@ static void loadGame(Game *game)
         game->playerPosition.x = clampFloat(data->playerX, PLAYER_RADIUS, maxX);
         game->playerPosition.y = clampFloat(data->playerY, PLAYER_RADIUS, maxY);
 
-        CombatInit(&game->combat, game->inDungeon ?
-            (Vector2){25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE} :
-            (Vector2){game->playerPosition.x - 230.0f,
-                      game->playerPosition.y - 160.0f});
+        if (game->inDungeon) {
+            CombatInitDungeon(&game->combat,
+                (Vector2){25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE});
+        } else {
+            CombatInit(&game->combat,
+                (Vector2){game->playerPosition.x - 230.0f,
+                          game->playerPosition.y - 160.0f});
+        }
         game->combat.playerHp = clampFloat(savedHp, 1.0f,
                                            game->combat.playerMaxHp);
         game->combat.kills = data->kills < 0 ? 0 : data->kills;
@@ -828,9 +832,15 @@ void GameUpdate(Game *game, float deltaTime)
             generateDungeon(game);
             game->propCount = 0;
             game->playerPosition = dungeonExit;
-            CombatInit(&game->combat, (Vector2){
-                25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
-            });
+            {
+                const float hp = game->combat.playerHp;
+                const int kills = game->combat.kills;
+                CombatInitDungeon(&game->combat, (Vector2){
+                    25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
+                });
+                game->combat.playerHp = hp;
+                game->combat.kills = kills;
+            }
         } else if (game->inDungeon &&
                    distanceSquared(game->playerPosition, dungeonExit) <
                    88.0f * 88.0f) {
@@ -845,10 +855,16 @@ void GameUpdate(Game *game, float deltaTime)
             game->playerPosition = (Vector2){
                 game->caveEntrance.x - 90.0f, game->caveEntrance.y
             };
-            CombatInit(&game->combat, (Vector2){
-                24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
-                24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
-            });
+            {
+                const float hp = game->combat.playerHp;
+                const int kills = game->combat.kills;
+                CombatInit(&game->combat, (Vector2){
+                    24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
+                    24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
+                });
+                game->combat.playerHp = hp;
+                game->combat.kills = kills;
+            }
         }
     }
 
