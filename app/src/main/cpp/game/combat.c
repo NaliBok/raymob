@@ -125,8 +125,10 @@ static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
         enemy->alive = false;
         ++combat->kills;
         spawnLoot(combat, enemy->position, LOOT_GOLD,
-                  1 + (combat->kills % 3));
-        if (combat->kills % 4 == 0) {
+                  enemy->type == ENEMY_BOSS ? 8 : 1 + (combat->kills % 3));
+        if (enemy->type == ENEMY_BOSS) {
+            spawnLoot(combat, enemy->position, LOOT_HERB, 2);
+        } else if (combat->kills % 4 == 0) {
             spawnLoot(combat, enemy->position, LOOT_HERB, 1);
         }
     }
@@ -548,6 +550,13 @@ void CombatDrawWorld(const CombatState *combat)
         DrawCircle((int)(enemy->position.x + 3.0f),
                    (int)(enemy->position.y - 6.0f), 1.5f,
                    (Color){205, 190, 142, 255});
+
+        if (enemy->type == ENEMY_BOSS) {
+            DrawText("CRYPT WARDEN",
+                     (int)enemy->position.x - 42,
+                     (int)(enemy->position.y - enemy->radius - 23.0f),
+                     10, (Color){210, 185, 157, 255});
+        }
 
         if (enemy->hp < enemy->maxHp) {
             const int barWidth = enemy->type == ENEMY_BOSS ? 48 : 30;
