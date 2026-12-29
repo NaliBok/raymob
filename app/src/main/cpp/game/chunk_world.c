@@ -100,6 +100,7 @@ static void generateCentralChunk(WorldChunk *chunk)
 static void generateBiomeChunk(WorldChunk *chunk, uint32_t seed)
 {
     const unsigned int biome = tileHash(seed, chunk->chunkX, chunk->chunkY) % 5u;
+    chunk->biome = (uint8_t)biome;
     int x;
     int y;
 
@@ -152,6 +153,7 @@ static void generateChunk(WorldState *world, WorldChunk *chunk,
     chunk->valid = true;
 
     if (chunkX == 0 && chunkY == 0) {
+        chunk->biome = WORLD_BIOME_MIXED;
         generateCentralChunk(chunk);
     } else {
         generateBiomeChunk(chunk, WorldChunkSeed(world, chunkX, chunkY));
@@ -206,6 +208,19 @@ bool WorldHasChunk(const WorldState *world, int chunkX, int chunkY)
             chunk->chunkY == chunkY) return true;
     }
     return false;
+}
+
+uint8_t WorldGetBiome(const WorldState *world, int chunkX, int chunkY)
+{
+    int i;
+
+    if (world == NULL) return WORLD_BIOME_WOODLAND;
+    for (i = 0; i < WORLD_ACTIVE_CHUNKS; ++i) {
+        const WorldChunk *chunk = &world->chunks[i];
+        if (chunk->valid && chunk->chunkX == chunkX &&
+            chunk->chunkY == chunkY) return chunk->biome;
+    }
+    return WORLD_BIOME_WOODLAND;
 }
 
 static int floorChunk(int tile)
