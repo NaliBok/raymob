@@ -494,29 +494,18 @@ static bool collidesWithProps(const Game *game, Vector2 position)
 
 static bool collidesAt(const Game *game, Vector2 position)
 {
-    const float worldWidth = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE);
-    const float worldHeight = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE);
+    const int tileX = (int)floorf(position.x / (float)GAME_TILE_SIZE);
+    const int tileY = (int)floorf(position.y / (float)GAME_TILE_SIZE);
 
     if (game->inDungeon) {
-        const int tileX = (int)(position.x / GAME_TILE_SIZE);
-        const int tileY = (int)(position.y / GAME_TILE_SIZE);
-        if (tileX < 0 || tileY < 0 || tileX >= GAME_MAP_WIDTH ||
-            tileY >= GAME_MAP_HEIGHT || game->tiles[tileY][tileX] == TILE_WALL) {
+        if (tileX < 0 || tileY < 0 ||
+            tileX >= GAME_MAP_WIDTH || tileY >= GAME_MAP_HEIGHT ||
+            game->tiles[tileY][tileX] == TILE_WALL) {
             return true;
         }
-    }
-
-    if (position.x < PLAYER_RADIUS ||
-        position.y < PLAYER_RADIUS ||
-        position.x > worldWidth - PLAYER_RADIUS ||
-        position.y > worldHeight - PLAYER_RADIUS) {
-        return true;
-    }
-
-    if (!game->inDungeon) {
-        const int tileX = (int)(position.x / (float)GAME_TILE_SIZE);
-        const int tileY = (int)(position.y / (float)GAME_TILE_SIZE);
-        if (game->tiles[tileY][tileX] == TILE_WATER) return true;
+    } else {
+        const uint8_t tile = WorldGetTile(&game->world, tileX, tileY);
+        if (tile == TILE_WATER || tile == TILE_WALL) return true;
     }
 
     return collidesWithProps(game, position);
