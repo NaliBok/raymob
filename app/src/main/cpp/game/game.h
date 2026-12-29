@@ -39,6 +39,7 @@ typedef struct Game {
     bool joystickActive;
 
     float worldTime;
+    float saveTimer;
     CombatState combat;
     Character character;
 } Game;
