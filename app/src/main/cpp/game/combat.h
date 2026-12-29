@@ -7,6 +7,7 @@
 
 #define GAME_MAX_ENEMIES 24
 #define GAME_MAX_PROJECTILES 160
+#define GAME_MAX_LOOT 48
 
 typedef enum EnemyType {
     ENEMY_GOBLIN = 0,
@@ -29,6 +30,18 @@ typedef struct GameEnemy {
     bool alive;
 } GameEnemy;
 
+typedef enum LootType {
+    LOOT_GOLD = 0,
+    LOOT_HERB
+} LootType;
+
+typedef struct GameLoot {
+    Vector2 position;
+    int amount;
+    LootType type;
+    bool active;
+} GameLoot;
+
 typedef struct GameProjectile {
     Vector2 position;
     Vector2 velocity;
@@ -41,6 +54,7 @@ typedef struct GameProjectile {
 typedef struct CombatState {
     GameEnemy enemies[GAME_MAX_ENEMIES];
     GameProjectile projectiles[GAME_MAX_PROJECTILES];
+    GameLoot loot[GAME_MAX_LOOT];
     int enemyCount;
     int activeProjectiles;
     float playerHp;
@@ -62,6 +76,7 @@ typedef struct CombatState {
     bool dodgeWasHeld;
     bool abilityWasHeld;
     int kills;
+    int gold;
 } CombatState;
 
 void CombatInit(CombatState *combat, Vector2 spawn);
