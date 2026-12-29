@@ -365,11 +365,6 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
         }
     }
 
-    /* Respawn the test encounter only after it has been completely cleared. */
-    if (combat->kills >= 7 && combat->enemyCount == 7) {
-        combat->enemyCount = 0;
-    }
-
     (void)abilityButton;
 }
 
