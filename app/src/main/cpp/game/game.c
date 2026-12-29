@@ -583,9 +583,10 @@ static bool interactPressed(const Game *game)
         if (!game->inDungeon) {
             return distanceSquared(worldPoint, game->caveEntrance) < 100.0f * 100.0f;
         }
-        return distanceSquared(worldPoint,
-            (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
-                      11.0f * GAME_TILE_SIZE + 24.0f}) < 100.0f * 100.0f;
+        return distanceSquared(worldPoint, game->dungeonLever) < 85.0f * 85.0f ||
+               distanceSquared(worldPoint,
+                   (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
+                             11.0f * GAME_TILE_SIZE + 24.0f}) < 100.0f * 100.0f;
     }
 
     if (IsGestureDetected(GESTURE_TAP)) {
@@ -596,10 +597,12 @@ static bool interactPressed(const Game *game)
                 distanceSquared(worldPoint, game->caveEntrance) <
                 100.0f * 100.0f) return true;
             if (game->inDungeon &&
-                distanceSquared(worldPoint,
+                (distanceSquared(worldPoint, game->dungeonLever) <
+                 85.0f * 85.0f ||
+                 distanceSquared(worldPoint,
                     (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
                               11.0f * GAME_TILE_SIZE + 24.0f}) <
-                100.0f * 100.0f) return true;
+                 100.0f * 100.0f)) return true;
         }
     }
 
@@ -1072,7 +1075,11 @@ void GameUpdate(Game *game, float deltaTime)
             11.0f * GAME_TILE_SIZE + 24.0f
         };
 
-        if (!game->inDungeon &&
+        if (game->inDungeon &&
+            distanceSquared(game->playerPosition, game->dungeonLever) <
+            82.0f * 82.0f) {
+            game->dungeonGateOpen = !game->dungeonGateOpen;
+        } else if (!game->inDungeon &&
             distanceSquared(game->playerPosition, game->caveEntrance) <
             92.0f * 92.0f) {
             game->inDungeon = true;
@@ -1192,8 +1199,14 @@ void GameDraw(const Game *game)
     EndMode2D();
 
     drawHud(game);
-    if (game->inDungeon) DrawText("E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
-    else DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+    if (game->inDungeon &&
+        distanceSquared(game->playerPosition, game->dungeonLever) < 120.0f * 120.0f) {
+        DrawText("E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
+    } else if (game->inDungeon) {
+        DrawText("E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
+    } else {
+        DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+    }
     DrawText(TextFormat("WEAPON %s", CharacterWeaponName(
                  CharacterAttackMode(&game->character))),
              14, 110, 11, COLOR_UI);
