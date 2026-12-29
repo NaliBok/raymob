@@ -314,7 +314,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
     (void)abilityButton;
 }
 
-void CombatDraw(const CombatState *combat)
+void CombatDrawWorld(const CombatState *combat)
 {
     int i;
     const int width = GetScreenWidth();
@@ -369,6 +369,18 @@ void CombatDraw(const CombatState *combat)
         DrawCircleV(projectile->position, 2.0f, (Color){245, 220, 160, 255});
     }
 
+
+}
+
+void CombatDrawUI(const CombatState *combat)
+{
+    const int width = GetScreenWidth();
+    const int height = GetScreenHeight();
+    const float radius = clampf((float)width * 0.045f, 27.0f, 42.0f);
+    const Vector2 attack = {(float)width - radius * 1.55f, (float)height - radius * 2.0f};
+    const Vector2 dodge = {(float)width - radius * 3.25f, (float)height - radius * 1.15f};
+    const Vector2 ability = {(float)width - radius * 1.55f, (float)height - radius * 4.0f};
+    if (combat == NULL) return;
     DrawCircleV(attack, radius, (Color){25, 28, 24, 175});
     DrawCircleLines((int)attack.x, (int)attack.y, radius,
                     (Color){185, 164, 125, 210});
