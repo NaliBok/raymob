@@ -1141,6 +1141,12 @@ void GameUpdate(Game *game, float deltaTime)
 
     game->userZoom = clampFloat(game->userZoom + GetMouseWheelMove() * 0.08f,
                                 0.65f, 1.65f);
+    if (IsGestureDetected(GESTURE_PINCH_OUT)) {
+        game->userZoom = clampFloat(game->userZoom + 0.025f, 0.65f, 1.65f);
+    }
+    if (IsGestureDetected(GESTURE_PINCH_IN)) {
+        game->userZoom = clampFloat(game->userZoom - 0.025f, 0.65f, 1.65f);
+    }
     if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD)) {
         game->userZoom = clampFloat(game->userZoom + 0.1f, 0.65f, 1.65f);
     }
