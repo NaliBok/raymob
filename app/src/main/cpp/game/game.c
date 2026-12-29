@@ -1040,13 +1040,15 @@ static void drawHud(const Game *game)
     const int panelHeight = (int)(38.0f * scale);
 
     (void)game;
-    const float tileX = game->playerPosition.x / (float)GAME_TILE_SIZE;
-    const float tileY = game->playerPosition.y / (float)GAME_TILE_SIZE;
+    const int tileX = (int)floorf(game->playerPosition.x / (float)GAME_TILE_SIZE);
+    const int tileY = (int)floorf(game->playerPosition.y / (float)GAME_TILE_SIZE);
+    const uint8_t tile = game->inDungeon ? TILE_STONE :
+                         WorldGetTile(&game->world, tileX, tileY);
     const char *location = game->inDungeon ? "OLD CRYPT" :
-        (tileX >= 4.0f && tileX <= 17.0f && tileY >= 30.0f && tileY <= 44.0f) ?
-            "LOW MARSH" :
-        (tileX >= 34.0f && tileX <= 44.0f && tileY >= 6.0f && tileY <= 17.0f) ?
-            "OLD RUINS" : "WOODLAND";
+        tile == TILE_MUD || tile == TILE_WATER ? "LOW MARSH" :
+        tile == TILE_SNOW ? "FROSTLAND" :
+        tile == TILE_RUIN ? "OLD RUINS" :
+        tile == TILE_STONE ? "HIGHLANDS" : "WOODLAND";
     DrawRectangle(margin, margin, panelWidth, panelHeight, COLOR_UI_DARK);
     DrawRectangleLines(margin, margin, panelWidth, panelHeight, COLOR_UI_LINE);
     DrawText(location, margin + 10, margin + 7,
