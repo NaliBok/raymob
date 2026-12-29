@@ -685,6 +685,24 @@ void CombatDrawWorld(const CombatState *combat)
         }
     }
 
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+        const GameProjectile *projectile = &combat->projectiles[i];
+        Color glowColor;
+        float glowRadius;
+
+        if (!projectile->active) continue;
+        glowColor = projectile->hostile ? (Color){150, 65, 43, 55} :
+                    projectile->splashRadius > 0.0f ? (Color){104, 71, 151, 70} :
+                                                       (Color){155, 119, 62, 42};
+        glowRadius = projectile->splashRadius > 0.0f ? 58.0f :
+                     projectile->hostile ? 34.0f : 24.0f;
+        DrawCircleGradient((int)projectile->position.x,
+                           (int)projectile->position.y, glowRadius,
+                           glowColor, (Color){0, 0, 0, 0});
+    }
+    EndBlendMode();
+
     for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
         const GameProjectile *projectile = &combat->projectiles[i];
         if (!projectile->active) continue;
