@@ -374,6 +374,11 @@ static void drawPlayer(const Game *game)
     const float y = game->playerPosition.y;
 
     DrawEllipse((int)x, (int)(y + 8.0f), 13.0f, 6.0f, (Color){0, 0, 0, 85});
+    if (CombatIsDodging(&game->combat)) {
+        DrawEllipse((int)(x - game->combat.facing.x * 17.0f),
+                    (int)(y - game->combat.facing.y * 17.0f),
+                    12.0f, 7.0f, (Color){165, 171, 153, 85});
+    }
     DrawCircle((int)x, (int)(y - 2.0f), 11.0f, COLOR_PLAYER_DARK);
     DrawCircle((int)x, (int)(y - 4.0f), 8.0f, COLOR_PLAYER);
     DrawRectangle((int)(x - 7.0f), (int)(y + 1.0f), 14, 9, COLOR_PLAYER_DARK);
@@ -535,7 +540,7 @@ void GameUpdate(Game *game, float deltaTime)
     movement = readMovement(game);
     game->playerVelocity.x = movement.x * PLAYER_SPEED;
     game->playerVelocity.y = movement.y * PLAYER_SPEED;
-    step = PLAYER_SPEED * deltaTime;
+    step = PLAYER_SPEED * deltaTime * (CombatIsDodging(&game->combat) ? 2.65f : 1.0f);
 
     nextPosition = game->playerPosition;
     nextPosition.x += movement.x * step;
