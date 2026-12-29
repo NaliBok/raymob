@@ -1259,7 +1259,8 @@ void GameUpdate(Game *game, float deltaTime)
 
         CombatUpdate(&game->combat, game->playerPosition, movement, deltaTime,
                      CharacterAttackDamage(&game->character),
-                     CharacterAttackMode(&game->character));
+                     CharacterAttackMode(&game->character),
+                     CharacterDefense(&game->character));
 
         for (i = 0; i < previousEnemyCount; ++i) {
             GameEnemy *enemy = &game->combat.enemies[i];
