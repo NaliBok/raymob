@@ -15,6 +15,7 @@
 #define PLAYER_SPEED 190.0f
 
 static float clampFloat(float value, float minValue, float maxValue);
+static void generateDungeon(Game *game);
 
 typedef struct RenderItem {
     float sortY;
@@ -54,6 +55,7 @@ typedef struct GameSaveData {
     int baseIntellect;
     int equipped[CHARACTER_EQUIPMENT_SLOTS];
     int kills;
+    int inDungeon;
 } GameSaveData;
 
 #define GAME_SAVE_MAGIC 0x4E424731u
@@ -73,6 +75,7 @@ static void saveGame(const Game *game)
     data.baseIntellect = game->character.baseIntellect;
     memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
     data.kills = game->combat.kills;
+    data.inDungeon = game->inDungeon ? 1 : 0;
     data.inDungeon = game->inDungeon ? 1 : 0;
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
@@ -98,6 +101,19 @@ static void loadGame(Game *game)
         game->character.baseAgility = data->baseAgility;
         game->character.baseIntellect = data->baseIntellect;
         game->combat.kills = data->kills;
+        game->inDungeon = data->inDungeon != 0;
+        if (game->inDungeon) {
+            const float savedHp = game->combat.playerHp;
+            generateDungeon(game);
+            game->propCount = 0;
+            game->playerPosition = (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
+                                             11.0f * GAME_TILE_SIZE + 24.0f};
+            CombatInit(&game->combat, (Vector2){25.0f * GAME_TILE_SIZE,
+                                                 11.0f * GAME_TILE_SIZE});
+            game->combat.playerHp = clampFloat(savedHp, 1.0f,
+                                                game->combat.playerMaxHp);
+            game->combat.kills = data->kills;
+        }
         game->inDungeon = data->inDungeon != 0;
         if (game->inDungeon) {
             generateDungeon(game);
@@ -260,7 +276,8 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     prop->type = type;
     prop->radius = type == GAME_PROP_TREE ? 13.0f :
                    type == GAME_PROP_ROCK ? 15.0f :
-                   type == GAME_PROP_CAMPFIRE ? 10.0f : 8.0f;
+                   type == GAME_PROP_CAMPFIRE ? 10.0f :
+                   type == GAME_PROP_CAVE_ENTRANCE ? 18.0f : 8.0f;
 }
 
 static void generateProps(Game *game)
@@ -465,6 +482,8 @@ static void drawGroundTile(int x, int y, uint8_t tile)
         color = (variation & 1u) ? COLOR_PATH_A : COLOR_PATH_B;
     } else if (tile == TILE_STONE) {
         color = COLOR_STONE;
+    } else if (tile == TILE_WALL) {
+        color = COLOR_DUNGEON_WALL;
     } else {
         const unsigned int v = variation % 3u;
         color = v == 0u ? COLOR_GRASS_A :
@@ -639,6 +658,7 @@ static void drawWorld(const Game *game)
             if (prop->type == GAME_PROP_TREE) drawTree(prop);
             else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
             else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);
+            else if (prop->type == GAME_PROP_CAVE_ENTRANCE) drawCaveEntrance(prop);
             else drawStump(prop);
         }
     }
@@ -686,18 +706,27 @@ void GameInit(Game *game)
     memset(game, 0, sizeof(*game));
     generateGround(game);
     generateProps(game);
-    addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
-        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f - 230.0f,
-        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f - 160.0f
-    });
 
     game->playerPosition = (Vector2){
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
     };
+    game->caveEntrance = (Vector2){
+        32.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
+        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
+    };
+
+    addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
+        game->playerPosition.x - 230.0f,
+        game->playerPosition.y - 160.0f
+    });
+    addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
 
     CharacterInit(&game->character);
-    CombatInit(&game->combat, game->playerPosition);
+    CombatInit(&game->combat, (Vector2){
+        game->playerPosition.x - 230.0f,
+        game->playerPosition.y - 160.0f
+    });
     loadGame(game);
     updateCamera(game);
 }
@@ -728,10 +757,58 @@ void GameUpdate(Game *game, float deltaTime)
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
             };
-            CombatInit(&game->combat, game->playerPosition);
+            game->inDungeon = false;
+            generateGround(game);
+            generateProps(game);
+            addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
+                game->playerPosition.x - 230.0f,
+                game->playerPosition.y - 160.0f
+            });
+            addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
+            CombatInit(&game->combat, (Vector2){
+                game->playerPosition.x - 230.0f,
+                game->playerPosition.y - 160.0f
+            });
         }
         updateCamera(game);
         return;
+    }
+
+    if (!game->character.inventoryOpen && IsKeyPressed(KEY_E)) {
+        const Vector2 dungeonExit = {
+            8.0f * GAME_TILE_SIZE + 24.0f,
+            11.0f * GAME_TILE_SIZE + 24.0f
+        };
+
+        if (!game->inDungeon &&
+            distanceSquared(game->playerPosition, game->caveEntrance) <
+            92.0f * 92.0f) {
+            game->inDungeon = true;
+            generateDungeon(game);
+            game->propCount = 0;
+            game->playerPosition = dungeonExit;
+            CombatInit(&game->combat, (Vector2){
+                25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
+            });
+        } else if (game->inDungeon &&
+                   distanceSquared(game->playerPosition, dungeonExit) <
+                   88.0f * 88.0f) {
+            game->inDungeon = false;
+            generateGround(game);
+            generateProps(game);
+            addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
+                24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
+                24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
+            });
+            addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
+            game->playerPosition = (Vector2){
+                game->caveEntrance.x - 90.0f, game->caveEntrance.y
+            };
+            CombatInit(&game->combat, (Vector2){
+                24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
+                24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
+            });
+        }
     }
 
     movement = game->character.inventoryOpen ?
