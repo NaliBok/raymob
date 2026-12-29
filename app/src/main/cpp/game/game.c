@@ -358,6 +358,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&
         type != GAME_PROP_REED && type != GAME_PROP_RUIN_PILLAR &&
         type != GAME_PROP_GATE && type != GAME_PROP_LEVER &&
+        type != GAME_PROP_PRESSURE_PLATE &&
         !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
@@ -370,6 +371,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
                    type == GAME_PROP_RUIN_PILLAR ? 15.0f :
                    type == GAME_PROP_GATE ? 18.0f :
                    type == GAME_PROP_LEVER ? 5.0f :
+                   type == GAME_PROP_PRESSURE_PLATE ? 0.0f :
                    type == GAME_PROP_REED ? 5.0f : 8.0f;
 }
 
@@ -466,8 +468,12 @@ static void generateDungeon(Game *game)
     game->dungeonLever = (Vector2){
         29.0f * GAME_TILE_SIZE, 12.0f * GAME_TILE_SIZE
     };
+    game->dungeonPlate = (Vector2){
+        26.5f * GAME_TILE_SIZE, 17.5f * GAME_TILE_SIZE
+    };
     addProp(game, GAME_PROP_GATE, game->dungeonGate);
     addProp(game, GAME_PROP_LEVER, game->dungeonLever);
+    addProp(game, GAME_PROP_PRESSURE_PLATE, game->dungeonPlate);
 
     /* Optional side chambers vary the dungeon layout while staying connected. */
     randomState = game->worldSeed ^ 0xD06E0A31u;
@@ -491,6 +497,7 @@ static bool collidesWithProps(const Game *game, Vector2 position)
         const GameProp *prop = &game->props[i];
         const float radius = PLAYER_RADIUS + prop->radius;
         if (prop->type == GAME_PROP_GATE && game->dungeonGateOpen) continue;
+        if (prop->type == GAME_PROP_PRESSURE_PLATE) continue;
         if (distanceSquared(position, prop->position) < radius * radius) {
             return true;
         }
@@ -874,6 +881,16 @@ static void drawLever(const GameProp *prop)
     DrawCircle(x + 7, y - 15, 4.0f, (Color){177, 143, 88, 255});
 }
 
+static void drawPressurePlate(const GameProp *prop)
+{
+    const int x = (int)prop->position.x;
+    const int y = (int)prop->position.y;
+
+    DrawRectangle(x - 16, y - 5, 32, 10, (Color){48, 50, 46, 255});
+    DrawRectangleLines(x - 16, y - 5, 32, 10, (Color){125, 124, 109, 255});
+    DrawLine(x - 8, y, x + 8, y, (Color){163, 143, 102, 255});
+}
+
 static void drawStump(const GameProp *prop)
 {
     const float x = prop->position.x;
@@ -977,6 +994,7 @@ static void drawWorld(const Game *game)
             else if (prop->type == GAME_PROP_RUIN_PILLAR) drawRuinPillar(prop);
             else if (prop->type == GAME_PROP_GATE) drawGate(prop, game->dungeonGateOpen);
             else if (prop->type == GAME_PROP_LEVER) drawLever(prop);
+            else if (prop->type == GAME_PROP_PRESSURE_PLATE) drawPressurePlate(prop);
             else drawStump(prop);
         }
     }
@@ -1160,6 +1178,11 @@ void GameUpdate(Game *game, float deltaTime)
     game->playerVelocity.x = movement.x * CharacterMoveSpeed(&game->character);
     game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
 
+    if (game->inDungeon &&
+        distanceSquared(game->playerPosition, game->dungeonPlate) < 25.0f * 25.0f) {
+        game->dungeonGateOpen = true;
+    }
+
     step = CharacterMoveSpeed(&game->character) * deltaTime *
            (CombatIsDodging(&game->combat) ? 2.65f : 1.0f);
 
@@ -1234,6 +1257,9 @@ void GameDraw(const Game *game)
     if (game->inDungeon &&
         distanceSquared(game->playerPosition, game->dungeonLever) < 120.0f * 120.0f) {
         DrawText("E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
+    } else if (game->inDungeon &&
+        distanceSquared(game->playerPosition, game->dungeonPlate) < 100.0f * 100.0f) {
+        DrawText("STEP ON PLATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon) {
         DrawText("E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
     } else {
