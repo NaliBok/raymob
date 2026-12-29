@@ -413,6 +413,19 @@ static void generateDungeon(Game *game)
     /* Narrow side passages connect the upper and lower chambers. */
     for (y = 12; y <= 15; ++y) game->tiles[y][26] = TILE_STONE;
     for (x = 28; x <= 31; ++x) game->tiles[32][x] = TILE_STONE;
+
+    /* Optional side chambers vary the dungeon layout while staying connected. */
+    randomState = game->worldSeed ^ 0xD06E0A31u;
+    if (randomRange(0, 1) != 0) {
+        const int roomBottom = randomRange(32, 36);
+        carveRoom(game, 4, 26, 12, roomBottom);
+        for (y = 17; y <= 26; ++y) game->tiles[y][8] = TILE_STONE;
+    }
+    if (randomRange(0, 1) != 0) {
+        const int roomRight = randomRange(42, 44);
+        carveRoom(game, 36, 7, roomRight, 14);
+        for (x = 32; x <= 36; ++x) game->tiles[10][x] = TILE_STONE;
+    }
 }
 
 static bool collidesWithProps(const Game *game, Vector2 position)
@@ -954,18 +967,7 @@ void GameUpdate(Game *game, float deltaTime)
             game->inDungeon = false;
             generateGround(game);
             generateProps(game);
-            addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
-                24.0f * GAME_TILE_SIZE + 24.0f - 230.0f,
-                24.0f * GAME_TILE_SIZE + 24.0f - 160.0f
-            });
-            addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
-            addProp(game, GAME_PROP_REED, (Vector2){8.0f * GAME_TILE_SIZE, 37.0f * GAME_TILE_SIZE});
-            addProp(game, GAME_PROP_REED, (Vector2){11.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
-            addProp(game, GAME_PROP_REED, (Vector2){14.0f * GAME_TILE_SIZE, 40.0f * GAME_TILE_SIZE});
-            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
-            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 9.0f * GAME_TILE_SIZE});
-            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){36.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
-            addProp(game, GAME_PROP_RUIN_PILLAR, (Vector2){42.0f * GAME_TILE_SIZE, 15.0f * GAME_TILE_SIZE});
+            addWorldLandmarks(game);
             game->playerPosition = (Vector2){
                 game->caveEntrance.x - 90.0f, game->caveEntrance.y
             };
