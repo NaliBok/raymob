@@ -46,6 +46,7 @@ static const Color COLOR_DUNGEON_WALL = {32, 34, 32, 255};
 static const Color COLOR_MUD = {61, 58, 43, 255};
 static const Color COLOR_WATER = {29, 49, 53, 255};
 static const Color COLOR_RUIN_FLOOR = {72, 72, 66, 255};
+static const Color COLOR_SNOW = {112, 121, 119, 255};
 static const Color COLOR_TREE_TRUNK = {70, 48, 32, 255};
 static const Color COLOR_TREE_DARK = {22, 38, 27, 255};
 static const Color COLOR_TREE_MID = {31, 52, 35, 255};
@@ -721,6 +722,8 @@ static void drawGroundTile(int x, int y, uint8_t tile)
         color = COLOR_WATER;
     } else if (tile == TILE_RUIN) {
         color = COLOR_RUIN_FLOOR;
+    } else if (tile == TILE_SNOW) {
+        color = COLOR_SNOW;
     } else if (tile == TILE_WALL) {
         color = COLOR_DUNGEON_WALL;
     } else {
@@ -739,6 +742,12 @@ static void drawGroundTile(int x, int y, uint8_t tile)
     if (tile == TILE_PATH && variation % 4u == 0u) {
         DrawCircle(px + 13 + (int)(variation % 20u), py + 18, 2.0f,
                    (Color){58, 52, 42, 255});
+    }
+
+    if (tile == TILE_SNOW && variation % 5u == 0u) {
+        DrawCircle(px + 12 + (int)(variation % 23u),
+                   py + 14 + (int)((variation >> 4) % 23u),
+                   2.0f, (Color){151, 158, 155, 255});
     }
 }
 
