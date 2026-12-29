@@ -50,34 +50,35 @@ void CharacterInit(Character *character)
     }
 
     character->inventory[0] = (CharacterItem){
-        "Iron sword", EQUIPMENT_WEAPON, 2, 0, 0, 1,
+        "Iron sword", EQUIPMENT_WEAPON, 2, 0, 0, 0, 1,
         CHARACTER_WEAPON_SWORD, 0, true
     };
     character->inventory[1] = (CharacterItem){
-        "Short bow", EQUIPMENT_WEAPON, 0, 2, 0, 1,
+        "Short bow", EQUIPMENT_WEAPON, 0, 2, 0, 0, 1,
         CHARACTER_WEAPON_BOW, 0, true
     };
     character->inventory[2] = (CharacterItem){
-        "Oak staff", EQUIPMENT_WEAPON, 0, 0, 2, 1,
+        "Oak staff", EQUIPMENT_WEAPON, 0, 0, 2, 0, 1,
         CHARACTER_WEAPON_STAFF, 0, true
     };
     character->inventory[3] = (CharacterItem){
-        "Battle axe", EQUIPMENT_WEAPON, 3, -1, 0, 1,
+        "Battle axe", EQUIPMENT_WEAPON, 3, -1, 0, 0, 1,
         CHARACTER_WEAPON_AXE, 0, true
     };
     character->inventory[4] = (CharacterItem){
-        "Leather armor", EQUIPMENT_ARMOR, 0, 2, 0, 1,
+        "Leather armor", EQUIPMENT_ARMOR, 0, 2, 0, 3, 1,
         CHARACTER_WEAPON_SWORD, 0, true
     };
     character->inventory[5] = (CharacterItem){
-        "Copper ring", EQUIPMENT_RING, 0, 0, 2, 1,
+        "Copper ring", EQUIPMENT_RING, 0, 0, 2, 0, 1,
         CHARACTER_WEAPON_SWORD, 0, true
     };
     character->inventory[6] = (CharacterItem){
-        "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 2,
+        "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 0, 2,
         CHARACTER_WEAPON_SWORD, 25, false
     };
     character->equipped[EQUIPMENT_WEAPON] = 0;
+    character->equipped[EQUIPMENT_ARMOR] = 4;
 }
 
 int CharacterStrength(const Character *character)
@@ -119,6 +120,21 @@ CharacterWeaponType CharacterAttackMode(const Character *character)
     }
 
     return character->inventory[index].weaponType;
+}
+
+float CharacterDefense(const Character *character)
+{
+    float defense = 0.0f;
+    int i;
+
+    if (character == NULL) return 0.0f;
+    for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
+        const int index = character->equipped[i];
+        if (index >= 0 && index < CHARACTER_INVENTORY_SIZE) {
+            defense += (float)character->inventory[index].defense;
+        }
+    }
+    return defense;
 }
 
 const char *CharacterWeaponName(CharacterWeaponType weaponType)
@@ -330,12 +346,13 @@ void CharacterDrawUI(const Character *character)
         if (detailSlot >= 0 && detailSlot < CHARACTER_INVENTORY_SIZE &&
             character->inventory[detailSlot].name != NULL) {
         const CharacterItem *selected = &character->inventory[detailSlot];
-        DrawText(TextFormat("%s  %s  +STR %d  +AGI %d  +INT %d  HEAL %d",
+        DrawText(TextFormat("%s  %s  +STR %d  +AGI %d  +INT %d  DEF %d  HEAL %d",
                             selected->name,
                             selected->slot == EQUIPMENT_WEAPON ?
                                 CharacterWeaponName(selected->weaponType) : "",
                             selected->strength, selected->agility,
-                            selected->intellect, selected->healAmount),
+                            selected->intellect, selected->defense,
+                            selected->healAmount),
                  left + 18, top + panelHeight - 42, 10, UI_TEXT);
         }
     }
