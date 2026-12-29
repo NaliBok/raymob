@@ -925,11 +925,7 @@ void GameUpdate(Game *game, float deltaTime)
             game->inDungeon = false;
             generateGround(game);
             generateProps(game);
-            addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
-                game->playerPosition.x - 230.0f,
-                game->playerPosition.y - 160.0f
-            });
-            addProp(game, GAME_PROP_CAVE_ENTRANCE, game->caveEntrance);
+            addWorldLandmarks(game);
             CombatInit(&game->combat, (Vector2){
                 game->playerPosition.x - 230.0f,
                 game->playerPosition.y - 160.0f
