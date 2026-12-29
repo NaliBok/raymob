@@ -62,19 +62,18 @@ typedef struct GameSaveData {
     uint32_t magic;
     float playerX;
     float playerY;
-    float playerHp;
     int baseStrength;
     int baseAgility;
     int baseIntellect;
     int equipped[CHARACTER_EQUIPMENT_SLOTS];
-    int kills;
     int inDungeon;
-    uint32_t worldSeed;
-    int gold;
     int dungeonGateOpen;
+    uint32_t worldSeed;
+    uint8_t fogExplored[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
+    CombatState combat;
 } GameSaveData;
 
-#define GAME_SAVE_MAGIC 0x4E424735u
+#define GAME_SAVE_MAGIC 0x4E424736u
 
 static void saveGame(const Game *game)
 {
@@ -86,16 +85,15 @@ static void saveGame(const Game *game)
     data.magic = GAME_SAVE_MAGIC;
     data.playerX = game->playerPosition.x;
     data.playerY = game->playerPosition.y;
-    data.playerHp = game->combat.playerHp;
     data.baseStrength = game->character.baseStrength;
     data.baseAgility = game->character.baseAgility;
     data.baseIntellect = game->character.baseIntellect;
     memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
-    data.kills = game->combat.kills;
     data.inDungeon = game->inDungeon ? 1 : 0;
-    data.worldSeed = game->worldSeed;
-    data.gold = game->combat.gold;
     data.dungeonGateOpen = game->dungeonGateOpen ? 1 : 0;
+    data.worldSeed = game->worldSeed;
+    memcpy(data.fogExplored, game->fogExplored, sizeof(data.fogExplored));
+    data.combat = game->combat;
 
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
@@ -114,16 +112,22 @@ static void loadGame(Game *game)
     if (size == (int)sizeof(GameSaveData) && data->magic == GAME_SAVE_MAGIC) {
         const float maxX = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE - PLAYER_RADIUS);
         const float maxY = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE - PLAYER_RADIUS);
-        const float savedHp = data->playerHp;
 
-        game->character.baseStrength = (int)clampFloat((float)data->baseStrength, 1.0f, 100.0f);
-        game->character.baseAgility = (int)clampFloat((float)data->baseAgility, 1.0f, 100.0f);
-        game->character.baseIntellect = (int)clampFloat((float)data->baseIntellect, 1.0f, 100.0f);
-        game->worldSeed = data->worldSeed != 0u ? data->worldSeed : 0x91E10DA5u;
+        game->character.baseStrength = (int)clampFloat(
+            (float)data->baseStrength, 1.0f, 100.0f);
+        game->character.baseAgility = (int)clampFloat(
+            (float)data->baseAgility, 1.0f, 100.0f);
+        game->character.baseIntellect = (int)clampFloat(
+            (float)data->baseIntellect, 1.0f, 100.0f);
+        game->worldSeed = data->worldSeed != 0u ?
+                          data->worldSeed : 0x91E10DA5u;
+        game->inDungeon = data->inDungeon != 0;
+        game->dungeonGateOpen = data->dungeonGateOpen != 0;
+
         generateGround(game);
         generateProps(game);
         addWorldLandmarks(game);
-        game->inDungeon = data->inDungeon != 0;
+
         if (game->inDungeon) {
             generateDungeon(game);
             game->dungeonGateOpen = data->dungeonGateOpen != 0;
@@ -131,19 +135,32 @@ static void loadGame(Game *game)
 
         game->playerPosition.x = clampFloat(data->playerX, PLAYER_RADIUS, maxX);
         game->playerPosition.y = clampFloat(data->playerY, PLAYER_RADIUS, maxY);
+        memcpy(game->fogExplored, data->fogExplored, sizeof(game->fogExplored));
+        memset(game->fogVisible, 0, sizeof(game->fogVisible));
 
-        if (game->inDungeon) {
-            CombatInitDungeon(&game->combat,
-                (Vector2){25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE});
+        game->combat = data->combat;
+        if (game->combat.enemyCount < 0 ||
+            game->combat.enemyCount > GAME_MAX_ENEMIES ||
+            game->combat.playerMaxHp <= 0.0f) {
+            if (game->inDungeon) {
+                CombatInitDungeon(&game->combat,
+                    (Vector2){25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE});
+            } else {
+                CombatInit(&game->combat,
+                    (Vector2){game->playerPosition.x - 230.0f,
+                              game->playerPosition.y - 160.0f});
+            }
         } else {
-            CombatInit(&game->combat,
-                (Vector2){game->playerPosition.x - 230.0f,
-                          game->playerPosition.y - 160.0f});
+            int activeCount = 0;
+            game->combat.playerMaxHp = clampFloat(
+                game->combat.playerMaxHp, 1.0f, 1000.0f);
+            game->combat.playerHp = clampFloat(
+                game->combat.playerHp, 0.0f, game->combat.playerMaxHp);
+            for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+                if (game->combat.projectiles[i].active) ++activeCount;
+            }
+            game->combat.activeProjectiles = activeCount;
         }
-        game->combat.playerHp = clampFloat(savedHp, 1.0f,
-                                           game->combat.playerMaxHp);
-        game->combat.kills = data->kills < 0 ? 0 : data->kills;
-        game->combat.gold = data->gold < 0 ? 0 : data->gold;
 
         for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
             const int index = data->equipped[i];
