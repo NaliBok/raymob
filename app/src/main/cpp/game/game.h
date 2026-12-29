@@ -1,0 +1,47 @@
+#ifndef NBAPP_GAME_H
+#define NBAPP_GAME_H
+
+#include "raylib.h"
+#include <stdbool.h>
+#include <stdint.h>
+
+#define GAME_MAP_WIDTH 48
+#define GAME_MAP_HEIGHT 48
+#define GAME_TILE_SIZE 48
+#define GAME_MAX_PROPS 96
+
+typedef enum GamePropType {
+    GAME_PROP_TREE = 0,
+    GAME_PROP_ROCK,
+    GAME_PROP_STUMP
+} GamePropType;
+
+typedef struct GameProp {
+    Vector2 position;
+    GamePropType type;
+    float radius;
+} GameProp;
+
+typedef struct Game {
+    uint8_t tiles[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
+    GameProp props[GAME_MAX_PROPS];
+    int propCount;
+
+    Vector2 playerPosition;
+    Vector2 playerVelocity;
+    Camera2D camera;
+
+    Vector2 joystickOrigin;
+    Vector2 joystickVector;
+    float joystickRadius;
+    bool joystickActive;
+
+    float worldTime;
+} Game;
+
+void GameInit(Game *game);
+void GameUpdate(Game *game, float deltaTime);
+void GameDraw(const Game *game);
+void GameShutdown(Game *game);
+
+#endif
