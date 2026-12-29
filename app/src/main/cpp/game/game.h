@@ -16,7 +16,8 @@ typedef enum GamePropType {
     GAME_PROP_TREE = 0,
     GAME_PROP_ROCK,
     GAME_PROP_STUMP,
-    GAME_PROP_CAMPFIRE
+    GAME_PROP_CAMPFIRE,
+    GAME_PROP_CAVE_ENTRANCE
 } GamePropType;
 
 typedef struct GameProp {
@@ -41,6 +42,8 @@ typedef struct Game {
 
     float worldTime;
     float saveTimer;
+    bool inDungeon;
+    Vector2 caveEntrance;
     CombatState combat;
     Character character;
 } Game;
