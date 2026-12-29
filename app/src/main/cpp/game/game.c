@@ -1036,6 +1036,9 @@ void GameDraw(const Game *game)
     drawHud(game);
     if (game->inDungeon) DrawText("E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
     else DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+    DrawText(TextFormat("WEAPON %s", CharacterWeaponName(
+                 CharacterAttackMode(&game->character))),
+             14, 110, 11, COLOR_UI);
     drawJoystick(game);
     CombatDrawUI(&game->combat);
     CharacterDrawUI(&game->character);
