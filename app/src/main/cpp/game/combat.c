@@ -284,7 +284,7 @@ void CombatSpawnChunkEncounter(CombatState *combat, Vector2 playerPosition,
     for (i = 0; i < combat->enemyCount; ++i) {
         GameEnemy *enemy = &combat->enemies[i];
         if (enemy->alive &&
-            distanceSquared(enemy->position, playerPosition) > 3456.0f * 3456.0f) {
+            distanceSquared(enemy->position, playerPosition) > 3200.0f * 3200.0f) {
             enemy->alive = false;
         }
         if (enemy->alive) ++living;
@@ -293,7 +293,7 @@ void CombatSpawnChunkEncounter(CombatState *combat, Vector2 playerPosition,
         GameLoot *loot = &combat->loot[i];
         if (loot->active &&
             distanceSquared(loot->position, playerPosition) >
-            3456.0f * 3456.0f) {
+            3200.0f * 3200.0f) {
             loot->active = false;
         }
     }
