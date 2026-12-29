@@ -12,7 +12,8 @@
 typedef enum EnemyType {
     ENEMY_GOBLIN = 0,
     ENEMY_SKELETON,
-    ENEMY_BRUTE
+    ENEMY_BRUTE,
+    ENEMY_BOSS
 } EnemyType;
 
 typedef struct GameEnemy {
