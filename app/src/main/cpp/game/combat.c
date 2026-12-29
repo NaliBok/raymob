@@ -117,8 +117,6 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center)
     };
     int i;
 
-    center.x -= 230.0f;
-    center.y -= 160.0f;
     combat->enemyCount = 7;
     for (i = 0; i < combat->enemyCount; ++i) {
         GameEnemy *enemy = &combat->enemies[i];
