@@ -593,24 +593,14 @@ static void drawHud(const Game *game)
     const int width = GetScreenWidth();
     const float scale = clampFloat((float)width / 900.0f, 0.8f, 1.35f);
     const int margin = (int)(14.0f * scale);
-    const int panelWidth = (int)(150.0f * scale);
-    const int panelHeight = (int)(42.0f * scale);
-    const int x = margin;
-    const int y = margin;
+    const int panelWidth = (int)(126.0f * scale);
+    const int panelHeight = (int)(38.0f * scale);
 
-    DrawRectangle(x, y, panelWidth, panelHeight, COLOR_UI_DARK);
-    DrawRectangleLines(x, y, panelWidth, panelHeight, COLOR_UI_LINE);
-    DrawText("HP", x + (int)(10.0f * scale), y + (int)(8.0f * scale),
-             (int)(16.0f * scale), COLOR_UI);
-    DrawRectangle(x + (int)(43.0f * scale), y + (int)(13.0f * scale),
-                  (int)(94.0f * scale), (int)(12.0f * scale),
-                  (Color){65, 37, 34, 255});
-    DrawRectangle(x + (int)(43.0f * scale), y + (int)(13.0f * scale),
-                  (int)(94.0f * scale), (int)(12.0f * scale),
-                  (Color){145, 66, 53, 255});
-
-    DrawText("WASD", width - (int)(72.0f * scale), margin,
-             (int)(12.0f * scale), (Color){184, 188, 174, 180});
+    (void)game;
+    DrawRectangle(margin, margin, panelWidth, panelHeight, COLOR_UI_DARK);
+    DrawRectangleLines(margin, margin, panelWidth, panelHeight, COLOR_UI_LINE);
+    DrawText("WOODLAND", margin + 10, margin + 7,
+             (int)(14.0f * scale), COLOR_UI);
 }
 
 void GameInit(Game *game)
