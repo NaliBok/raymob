@@ -484,17 +484,42 @@ static void generateDungeon(Game *game)
     }
 }
 
-static bool collidesWithProps(const Game *game, Vector2 position)
+static bool collidesAtRadius(const Game *game, Vector2 position, float radius)
 {
+    const int minTileX = (int)floorf((position.x - radius) / (float)GAME_TILE_SIZE);
+    const int maxTileX = (int)floorf((position.x + radius) / (float)GAME_TILE_SIZE);
+    const int minTileY = (int)floorf((position.y - radius) / (float)GAME_TILE_SIZE);
+    const int maxTileY = (int)floorf((position.y + radius) / (float)GAME_TILE_SIZE);
+    int tileX;
+    int tileY;
     int i;
+
+    for (tileY = minTileY; tileY <= maxTileY; ++tileY) {
+        for (tileX = minTileX; tileX <= maxTileX; ++tileX) {
+            uint8_t tile;
+
+            if (game->inDungeon) {
+                if (tileX < 0 || tileY < 0 ||
+                    tileX >= GAME_MAP_WIDTH || tileY >= GAME_MAP_HEIGHT) {
+                    return true;
+                }
+                tile = game->tiles[tileY][tileX];
+                if (tile == TILE_WALL) return true;
+            } else {
+                tile = WorldGetTile(&game->world, tileX, tileY);
+                if (tile == TILE_WATER || tile == TILE_WALL) return true;
+            }
+        }
+    }
 
     for (i = 0; i < game->propCount; ++i) {
         const GameProp *prop = &game->props[i];
-        const float radius = PLAYER_RADIUS + prop->radius;
+        const float combinedRadius = radius + prop->radius;
         if (prop->type == GAME_PROP_GATE && game->dungeonGateOpen) continue;
         if (prop->type == GAME_PROP_PRESSURE_PLATE ||
             prop->type == GAME_PROP_SPIKE_TRAP) continue;
-        if (distanceSquared(position, prop->position) < radius * radius) {
+        if (distanceSquared(position, prop->position) <
+            combinedRadius * combinedRadius) {
             return true;
         }
     }
@@ -504,21 +529,7 @@ static bool collidesWithProps(const Game *game, Vector2 position)
 
 static bool collidesAt(const Game *game, Vector2 position)
 {
-    const int tileX = (int)floorf(position.x / (float)GAME_TILE_SIZE);
-    const int tileY = (int)floorf(position.y / (float)GAME_TILE_SIZE);
-
-    if (game->inDungeon) {
-        if (tileX < 0 || tileY < 0 ||
-            tileX >= GAME_MAP_WIDTH || tileY >= GAME_MAP_HEIGHT ||
-            game->tiles[tileY][tileX] == TILE_WALL) {
-            return true;
-        }
-    } else {
-        const uint8_t tile = WorldGetTile(&game->world, tileX, tileY);
-        if (tile == TILE_WATER || tile == TILE_WALL) return true;
-    }
-
-    return collidesWithProps(game, position);
+    return collidesAtRadius(game, position, PLAYER_RADIUS);
 }
 
 static Vector2 readMovement(Game *game)
@@ -1306,7 +1317,7 @@ void GameUpdate(Game *game, float deltaTime)
 
         for (i = 0; i < previousEnemyCount; ++i) {
             GameEnemy *enemy = &game->combat.enemies[i];
-            if (enemy->alive && collidesAt(game, enemy->position)) {
+            if (enemy->alive && collidesAtRadius(game, enemy->position, enemy->radius)) {
                 enemy->position = enemyPrevious[i];
                 enemy->velocity = (Vector2){0.0f, 0.0f};
             }
@@ -1314,7 +1325,7 @@ void GameUpdate(Game *game, float deltaTime)
 
         for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
             GameProjectile *projectile = &game->combat.projectiles[i];
-            if (projectile->active && collidesAt(game, projectile->position)) {
+            if (projectile->active && collidesAtRadius(game, projectile->position, 3.0f)) {
                 projectile->active = false;
                 if (game->combat.activeProjectiles > 0) {
                     --game->combat.activeProjectiles;
