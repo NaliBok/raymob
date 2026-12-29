@@ -99,7 +99,7 @@ static void generateCentralChunk(WorldChunk *chunk)
 
 static void generateBiomeChunk(WorldChunk *chunk, uint32_t seed)
 {
-    const unsigned int biome = tileHash(seed, chunk->chunkX, chunk->chunkY) % 4u;
+    const unsigned int biome = tileHash(seed, chunk->chunkX, chunk->chunkY) % 5u;
     int x;
     int y;
 
@@ -123,9 +123,13 @@ static void generateBiomeChunk(WorldChunk *chunk, uint32_t seed)
                 if ((x > 9 && x < 15) || (x > 31 && x < 37)) {
                     if (hash % 3u != 0u) tile = WORLD_TILE_STONE;
                 }
-            } else {
+            } else if (biome == 3u) {
                 tile = WORLD_TILE_SNOW;
                 if (hash % 29u == 0u) tile = WORLD_TILE_STONE;
+            } else {
+                tile = WORLD_TILE_RUIN;
+                if (hash % 11u == 0u) tile = WORLD_TILE_WALL;
+                else if (hash % 7u == 0u) tile = WORLD_TILE_STONE;
             }
 
             chunk->tiles[y][x] = tile;
