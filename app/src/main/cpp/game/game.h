@@ -3,6 +3,7 @@
 
 #include "raylib.h"
 #include "combat.h"
+#include "character.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -39,6 +40,7 @@ typedef struct Game {
 
     float worldTime;
     CombatState combat;
+    Character character;
 } Game;
 
 void GameInit(Game *game);
