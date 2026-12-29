@@ -233,70 +233,6 @@ static int pathCenterY(int tileX)
     return 24 + (int)wave;
 }
 
-static void generateGround(Game *game)
-{
-    int x;
-    int y;
-
-    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
-        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
-            game->tiles[y][x] = TILE_GRASS;
-
-            if (x == 0 || y == 0 ||
-                x == GAME_MAP_WIDTH - 1 ||
-                y == GAME_MAP_HEIGHT - 1) {
-                game->tiles[y][x] = TILE_STONE;
-            }
-        }
-    }
-
-    for (x = 1; x < GAME_MAP_WIDTH - 1; ++x) {
-        const int centerY = pathCenterY(x);
-        for (y = centerY - 1; y <= centerY + 1; ++y) {
-            if (y > 0 && y < GAME_MAP_HEIGHT - 1) {
-                game->tiles[y][x] = TILE_PATH;
-            }
-        }
-    }
-
-    /* A small open clearing around the initial spawn point. */
-    for (y = 17; y <= 30; ++y) {
-        for (x = 17; x <= 31; ++x) {
-            const float dx = (float)x - 24.0f;
-            const float dy = (float)y - 24.0f;
-            if (dx * dx + dy * dy < 52.0f) {
-                game->tiles[y][x] = TILE_GRASS;
-            }
-        }
-    }
-
-    /* A low marsh occupies the southern-western part of the woodland. */
-    for (y = 30; y <= 44; ++y) {
-        for (x = 4; x <= 17; ++x) {
-            const float dx = ((float)x - 10.5f) / 7.0f;
-            const float dy = ((float)y - 37.0f) / 7.5f;
-            if (dx * dx + dy * dy < 1.0f) {
-                game->tiles[y][x] = TILE_MUD;
-            }
-        }
-    }
-    game->tiles[35][8] = TILE_WATER;
-    game->tiles[36][8] = TILE_WATER;
-    game->tiles[39][12] = TILE_WATER;
-    game->tiles[40][12] = TILE_WATER;
-    game->tiles[41][13] = TILE_WATER;
-
-    /* Old masonry and a broken courtyard mark the ruins in the north-east. */
-    for (y = 6; y <= 17; ++y) {
-        for (x = 34; x <= 44; ++x) {
-            game->tiles[y][x] = TILE_RUIN;
-        }
-    }
-    for (x = 28; x <= 31; ++x) {
-        game->tiles[19][x] = TILE_STONE;
-        game->tiles[20][x] = TILE_STONE;
-    }
-}
 
 static bool propPositionAllowed(const Game *game, Vector2 position)
 {
@@ -1121,8 +1057,6 @@ void GameInit(Game *game)
     game->userZoom = 1.0f;
     game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
     if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
-    generateGround(game);
-    generateProps(game);
 
     game->playerPosition = (Vector2){
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
@@ -1133,7 +1067,7 @@ void GameInit(Game *game)
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
     };
 
-    addWorldLandmarks(game);
+    loadOutdoorWorld(game);
 
     CharacterInit(&game->character);
     CombatInit(&game->combat, (Vector2){
@@ -1185,9 +1119,7 @@ void GameUpdate(Game *game, float deltaTime)
                 24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
             };
             game->inDungeon = false;
-            generateGround(game);
-            generateProps(game);
-            addWorldLandmarks(game);
+            loadOutdoorWorld(game);
             CombatInit(&game->combat, (Vector2){
                 game->playerPosition.x - 230.0f,
                 game->playerPosition.y - 160.0f
@@ -1233,9 +1165,7 @@ void GameUpdate(Game *game, float deltaTime)
                    distanceSquared(game->playerPosition, dungeonExit) <
                    88.0f * 88.0f) {
             game->inDungeon = false;
-            generateGround(game);
-            generateProps(game);
-            addWorldLandmarks(game);
+            loadOutdoorWorld(game);
             game->playerPosition = (Vector2){
                 game->caveEntrance.x - 90.0f, game->caveEntrance.y
             };
@@ -1290,6 +1220,8 @@ void GameUpdate(Game *game, float deltaTime)
     if (!collidesAt(game, nextPosition)) {
         game->playerPosition.y = nextPosition.y;
     }
+
+    if (!game->inDungeon) updateOutdoorWorld(game);
 
     if (!game->character.inventoryOpen) {
         previousEnemyCount = game->combat.enemyCount;
