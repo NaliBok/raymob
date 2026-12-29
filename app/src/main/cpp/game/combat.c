@@ -780,8 +780,15 @@ void CombatDrawUI(const CombatState *combat)
         const char *label = "YOU DIED";
         const int fontSize = 34;
         DrawRectangle(0, 0, width, height, (Color){0, 0, 0, 170});
+        const int buttonX = width / 2 - 105;
+        const int buttonY = height / 2 + 35;
         DrawText(label, width / 2 - MeasureText(label, fontSize) / 2,
                  height / 2 - fontSize / 2, fontSize,
                  (Color){211, 205, 191, 255});
+        DrawRectangle(buttonX, buttonY, 210, 52, (Color){28, 31, 27, 245});
+        DrawRectangleLines(buttonX, buttonY, 210, 52,
+                           (Color){164, 151, 124, 255});
+        DrawText("TAP TO RETURN", buttonX + 44, buttonY + 18, 14,
+                 (Color){221, 216, 199, 255});
     }
 }
