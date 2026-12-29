@@ -1154,14 +1154,6 @@ void GameUpdate(Game *game, float deltaTime)
         game->userZoom = clampFloat(game->userZoom - 0.1f, 0.65f, 1.65f);
     }
 
-    CharacterUpdate(&game->character);
-    if (game->character.pendingHealing > 0) {
-        game->combat.playerHp = clampFloat(
-            game->combat.playerHp + (float)game->character.pendingHealing,
-            0.0f, game->combat.playerMaxHp);
-        game->character.pendingHealing = 0;
-    }
-
     if (game->combat.playerHp <= 0.0f) {
         const int screenWidth = GetScreenWidth();
         const int screenHeight = GetScreenHeight();
@@ -1214,6 +1206,14 @@ void GameUpdate(Game *game, float deltaTime)
 
         updateCamera(game);
         return;
+    }
+
+    CharacterUpdate(&game->character);
+    if (game->character.pendingHealing > 0) {
+        game->combat.playerHp = clampFloat(
+            game->combat.playerHp + (float)game->character.pendingHealing,
+            0.0f, game->combat.playerMaxHp);
+        game->character.pendingHealing = 0;
     }
 
     if (!game->character.inventoryOpen && interactPressed(game)) {
