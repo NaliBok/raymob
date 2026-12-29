@@ -540,7 +540,7 @@ void GameUpdate(Game *game, float deltaTime)
     movement = readMovement(game);
     game->playerVelocity.x = movement.x * PLAYER_SPEED;
     game->playerVelocity.y = movement.y * PLAYER_SPEED;
-    step = PLAYER_SPEED * deltaTime * (CombatIsDodging(&game->combat) ? 2.65f : 1.0f);
+    step = CharacterMoveSpeed(&game->character) * deltaTime * (CombatIsDodging(&game->combat) ? 2.65f : 1.0f);
 
     nextPosition = game->playerPosition;
     nextPosition.x += movement.x * step;
