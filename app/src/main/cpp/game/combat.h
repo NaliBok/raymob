@@ -92,6 +92,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   CharacterWeaponType weaponType, float defense,
                   float agility);
 void CombatDrawWorld(const CombatState *combat);
+void CombatDrawEnemy(const CombatState *combat, int enemyIndex);
 void CombatDrawUI(const CombatState *combat);
 bool CombatIsDodging(const CombatState *combat);
 
