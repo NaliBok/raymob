@@ -30,6 +30,8 @@ typedef struct GameProp {
 
 typedef struct Game {
     uint8_t tiles[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
+    uint8_t fogExplored[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
+    uint8_t fogVisible[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
     GameProp props[GAME_MAX_PROPS];
     int propCount;
 
