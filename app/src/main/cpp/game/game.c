@@ -467,6 +467,12 @@ static bool collidesAt(const Game *game, Vector2 position)
         return true;
     }
 
+    if (!game->inDungeon) {
+        const int tileX = (int)(position.x / (float)GAME_TILE_SIZE);
+        const int tileY = (int)(position.y / (float)GAME_TILE_SIZE);
+        if (game->tiles[tileY][tileX] == TILE_WATER) return true;
+    }
+
     return collidesWithProps(game, position);
 }
 
@@ -618,13 +624,24 @@ static void updateFog(Game *game)
 
 static void drawFogOverlay(const Game *game)
 {
+    const float zoom = game->camera.zoom;
+    const float halfWidth = (float)GetScreenWidth() / (2.0f * zoom);
+    const float halfHeight = (float)GetScreenHeight() / (2.0f * zoom);
+    int minX = (int)((game->playerPosition.x - halfWidth) / GAME_TILE_SIZE) - 1;
+    int maxX = (int)((game->playerPosition.x + halfWidth) / GAME_TILE_SIZE) + 1;
+    int minY = (int)((game->playerPosition.y - halfHeight) / GAME_TILE_SIZE) - 1;
+    int maxY = (int)((game->playerPosition.y + halfHeight) / GAME_TILE_SIZE) + 1;
     int x;
     int y;
 
     if (!game->inDungeon) return;
+    if (minX < 0) minX = 0;
+    if (minY < 0) minY = 0;
+    if (maxX >= GAME_MAP_WIDTH) maxX = GAME_MAP_WIDTH - 1;
+    if (maxY >= GAME_MAP_HEIGHT) maxY = GAME_MAP_HEIGHT - 1;
 
-    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
-        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+    for (y = minY; y <= maxY; ++y) {
+        for (x = minX; x <= maxX; ++x) {
             if (game->fogVisible[y][x] != 0u) continue;
 
             DrawRectangle(x * GAME_TILE_SIZE, y * GAME_TILE_SIZE,
