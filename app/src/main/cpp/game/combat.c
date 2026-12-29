@@ -61,7 +61,7 @@ static int findFreeProjectile(CombatState *combat)
 
 static void spawnProjectile(CombatState *combat, Vector2 origin,
                             Vector2 direction, float speed,
-                            float damage, float life, bool hostile)
+                            float damage, float life, bool hostile, float splashRadius)
 {
     const int slot = findFreeProjectile(combat);
     GameProjectile *projectile;
@@ -73,6 +73,7 @@ static void spawnProjectile(CombatState *combat, Vector2 origin,
     projectile->velocity = (Vector2){direction.x * speed, direction.y * speed};
     projectile->life = life;
     projectile->damage = damage;
+    projectile->splashRadius = splashRadius;
     projectile->hostile = hostile;
     projectile->active = true;
     ++combat->activeProjectiles;
@@ -232,7 +233,8 @@ static void performAttack(CombatState *combat, Vector2 playerPosition,
         spawnProjectile(combat,
             (Vector2){playerPosition.x + direction.x * 17.0f,
                       playerPosition.y - 5.0f + direction.y * 17.0f},
-            direction, speed, damage * scale, 1.35f, false);
+            direction, speed, damage * scale, 1.35f, false,
+            weaponType == CHARACTER_WEAPON_STAFF ? 52.0f : 0.0f);
     }
 }
 
@@ -245,7 +247,7 @@ static void performAbility(CombatState *combat, Vector2 playerPosition, float da
         const float angle = (2.0f * PI_F * (float)i) / (float)count;
         const Vector2 direction = {cosf(angle), sinf(angle)};
         spawnProjectile(combat, playerPosition, direction,
-                        330.0f, damage * 1.35f, 1.0f, false);
+                        330.0f, damage * 1.35f, 1.0f, false, 0.0f);
     }
 
     combat->abilityTimer = 0.18f;
@@ -376,7 +378,24 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                 if (enemy->alive &&
                     distanceSquared(projectile->position, enemy->position) <
                     hitRadius * hitRadius) {
-                    damageEnemy(combat, enemy, projectile->damage);
+                    if (projectile->splashRadius > 0.0f) {
+                        int splashIndex;
+                        for (splashIndex = 0; splashIndex < combat->enemyCount;
+                             ++splashIndex) {
+                            GameEnemy *splashTarget = &combat->enemies[splashIndex];
+                            const float splashDistance = projectile->splashRadius +
+                                                         splashTarget->radius;
+                            if (splashTarget->alive &&
+                                distanceSquared(projectile->position,
+                                                splashTarget->position) <
+                                splashDistance * splashDistance) {
+                                damageEnemy(combat, splashTarget,
+                                            projectile->damage);
+                            }
+                        }
+                    } else {
+                        damageEnemy(combat, enemy, projectile->damage);
+                    }
                     projectile->active = false;
                     --combat->activeProjectiles;
                     break;
@@ -589,12 +608,16 @@ void CombatDrawWorld(const CombatState *combat)
     for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
         const GameProjectile *projectile = &combat->projectiles[i];
         if (!projectile->active) continue;
-        DrawCircleV(projectile->position, projectile->hostile ? 4.0f : 5.0f,
+        DrawCircleV(projectile->position,
+                    projectile->splashRadius > 0.0f ? 7.0f :
+                    projectile->hostile ? 4.0f : 5.0f,
                     projectile->hostile ? (Color){157, 91, 67, 255} :
-                                          (Color){190, 160, 92, 255});
+                    projectile->splashRadius > 0.0f ? (Color){117, 91, 153, 255} :
+                                                     (Color){190, 160, 92, 255});
         DrawCircleV(projectile->position, 2.0f,
                     projectile->hostile ? (Color){224, 159, 119, 255} :
-                                          (Color){245, 220, 160, 255});
+                    projectile->splashRadius > 0.0f ? (Color){196, 163, 225, 255} :
+                                                     (Color){245, 220, 160, 255});
     }
 
 
