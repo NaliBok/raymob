@@ -248,6 +248,14 @@ static bool propPositionAllowed(const Game *game, Vector2 position)
 
     if (tile == TILE_WATER || tile == TILE_WALL || tile == TILE_PATH) return false;
 
+    {
+        const float playerDx = position.x - game->playerPosition.x;
+        const float playerDy = position.y - game->playerPosition.y;
+        if (playerDx * playerDx + playerDy * playerDy < 105.0f * 105.0f) {
+            return false;
+        }
+    }
+
     if (tileX >= 0 && tileX < GAME_MAP_WIDTH &&
         tileY >= 0 && tileY < GAME_MAP_HEIGHT) {
         if (dx * dx + dy * dy < 235.0f * 235.0f) return false;
