@@ -135,8 +135,6 @@ static void loadGame(Game *game)
 
         if (game->inDungeon) {
             WorldInit(&game->world, game->worldSeed, 0, 0);
-            generateProps(game);
-            addWorldLandmarks(game);
             generateDungeon(game);
             game->dungeonGateOpen = data->dungeonGateOpen != 0;
         } else {
@@ -334,8 +332,6 @@ static void addWorldLandmarks(Game *game)
 static void generateProps(Game *game)
 {
     int chunkIndex;
-
-    game->propCount = 0;
     for (chunkIndex = 0; chunkIndex < WORLD_ACTIVE_CHUNKS; ++chunkIndex) {
         const WorldChunk *chunk = &game->world.chunks[chunkIndex];
         int attempt;
@@ -387,8 +383,9 @@ static void loadOutdoorWorld(Game *game)
     const int chunkY = chunkForPosition(game->playerPosition.y);
 
     WorldInit(&game->world, game->worldSeed, chunkX, chunkY);
-    generateProps(game);
+    game->propCount = 0;
     addWorldLandmarks(game);
+    generateProps(game);
 }
 
 static void updateOutdoorWorld(Game *game)
@@ -397,8 +394,9 @@ static void updateOutdoorWorld(Game *game)
     const int chunkY = chunkForPosition(game->playerPosition.y);
 
     if (WorldUpdate(&game->world, chunkX, chunkY)) {
-        generateProps(game);
+        game->propCount = 0;
         addWorldLandmarks(game);
+        generateProps(game);
     }
 }
 
