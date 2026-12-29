@@ -648,7 +648,7 @@ void GameUpdate(Game *game, float deltaTime)
     game->worldTime += deltaTime;
     game->saveTimer += deltaTime;
 
-    CharacterUpdate(&game->character);
+    CharacterUpdate(&game->character);\n    if (game->character.pendingHealing > 0) {\n        game->combat.playerHp = clampFloat(\n            game->combat.playerHp + (float)game->character.pendingHealing,\n            0.0f, game->combat.playerMaxHp);\n        game->character.pendingHealing = 0;\n    }
 
     if (game->combat.playerHp <= 0.0f) {
         if (IsKeyPressed(KEY_R)) {
