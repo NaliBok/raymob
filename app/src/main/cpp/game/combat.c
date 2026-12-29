@@ -144,9 +144,12 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center,
     }
 }
 
-static void performAttack(CombatState *combat, Vector2 playerPosition, float damage)
+static void performAttack(CombatState *combat, Vector2 playerPosition,
+                          float damage, CharacterWeaponType weaponType)
 {
-    const int target = nearestEnemy(combat, playerPosition, 390.0f);
+    const float range = weaponType == CHARACTER_WEAPON_AXE ? 91.0f : 72.0f;
+    const int target = nearestEnemy(combat, playerPosition,
+        weaponType == CHARACTER_WEAPON_AXE ? 110.0f : 390.0f);
     Vector2 direction = combat->facing;
 
     if (target >= 0) {
@@ -159,10 +162,41 @@ static void performAttack(CombatState *combat, Vector2 playerPosition, float dam
 
     if (lengthSquared(direction) < 0.1f) direction = (Vector2){1.0f, 0.0f};
 
-    spawnProjectile(combat,
-        (Vector2){playerPosition.x + direction.x * 17.0f,
-                  playerPosition.y - 5.0f + direction.y * 17.0f},
-        direction, 470.0f, damage, 1.15f, false);
+    if (weaponType == CHARACTER_WEAPON_SWORD ||
+        weaponType == CHARACTER_WEAPON_AXE) {
+        const float damageScale = weaponType == CHARACTER_WEAPON_AXE ? 1.45f : 1.0f;
+        const float minimumDot = weaponType == CHARACTER_WEAPON_AXE ? 0.12f : 0.30f;
+        int i;
+
+        for (i = 0; i < combat->enemyCount; ++i) {
+            GameEnemy *enemy = &combat->enemies[i];
+            const Vector2 delta = {
+                enemy->position.x - playerPosition.x,
+                enemy->position.y - playerPosition.y
+            };
+            const float distance = sqrtf(lengthSquared(delta));
+            const Vector2 toward = normalize(delta);
+            const float dot = toward.x * direction.x + toward.y * direction.y;
+
+            if (enemy->alive && distance <= range + enemy->radius &&
+                dot >= minimumDot) {
+                damageEnemy(combat, enemy, damage * damageScale);
+            }
+        }
+
+        combat->attackEffectTimer = 0.16f;
+        combat->attackEffectPosition = playerPosition;
+        combat->attackEffectFacing = direction;
+        combat->attackEffectRadius = range;
+        combat->attackEffectWeapon = weaponType;
+    } else {
+        const float speed = weaponType == CHARACTER_WEAPON_BOW ? 560.0f : 360.0f;
+        const float scale = weaponType == CHARACTER_WEAPON_STAFF ? 1.18f : 1.0f;
+        spawnProjectile(combat,
+            (Vector2){playerPosition.x + direction.x * 17.0f,
+                      playerPosition.y - 5.0f + direction.y * 17.0f},
+            direction, speed, damage * scale, 1.35f, false);
+    }
 }
 
 static void performAbility(CombatState *combat, Vector2 playerPosition, float damage)
@@ -208,7 +242,8 @@ bool CombatIsDodging(const CombatState *combat)
 }
 
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
-                  Vector2 movement, float deltaTime, float attackDamage)
+                  Vector2 movement, float deltaTime, float attackDamage,
+                  CharacterWeaponType weaponType)
 {
     const int screenWidth = GetScreenWidth();
     const int screenHeight = GetScreenHeight();
@@ -234,6 +269,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
     combat->hurtFlash = fmaxf(0.0f, combat->hurtFlash - deltaTime);
     combat->abilityCooldown = fmaxf(0.0f, combat->abilityCooldown - deltaTime);
     combat->abilityTimer = fmaxf(0.0f, combat->abilityTimer - deltaTime);
+    combat->attackEffectTimer = fmaxf(0.0f, combat->attackEffectTimer - deltaTime);
 
     if (lengthSquared(movement) > 0.1f) combat->facing = normalize(movement);
 
@@ -262,8 +298,11 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
     combat->abilityWasHeld = abilityHeld;
 
     if (attackHeld && combat->attackCooldown <= 0.0f) {
-        performAttack(combat, playerPosition, attackDamage);
-        combat->attackCooldown = PLAYER_ATTACK_RATE;
+        performAttack(combat, playerPosition, attackDamage, weaponType);
+        combat->attackCooldown = weaponType == CHARACTER_WEAPON_AXE ? 0.58f :
+                                 weaponType == CHARACTER_WEAPON_BOW ? 0.42f :
+                                 weaponType == CHARACTER_WEAPON_STAFF ? 0.48f :
+                                 PLAYER_ATTACK_RATE;
     }
     combat->attackHeld = attackHeld;
 
@@ -382,6 +421,32 @@ void CombatDrawWorld(const CombatState *combat)
                              (float)height - radius * 4.0f};
 
     if (combat == NULL) return;
+
+    if (combat->attackEffectTimer > 0.0f) {
+        const Vector2 direction = combat->attackEffectFacing;
+        const float sideX = -direction.y;
+        const float sideY = direction.x;
+        const Vector2 start = {
+            combat->attackEffectPosition.x + direction.x * 16.0f,
+            combat->attackEffectPosition.y + direction.y * 16.0f
+        };
+        const Vector2 endA = {
+            combat->attackEffectPosition.x + direction.x * combat->attackEffectRadius +
+                sideX * combat->attackEffectRadius * 0.58f,
+            combat->attackEffectPosition.y + direction.y * combat->attackEffectRadius +
+                sideY * combat->attackEffectRadius * 0.58f
+        };
+        const Vector2 endB = {
+            combat->attackEffectPosition.x + direction.x * combat->attackEffectRadius -
+                sideX * combat->attackEffectRadius * 0.58f,
+            combat->attackEffectPosition.y + direction.y * combat->attackEffectRadius -
+                sideY * combat->attackEffectRadius * 0.58f
+        };
+        const Color slashColor = combat->attackEffectWeapon == CHARACTER_WEAPON_AXE ?
+            (Color){210, 178, 126, 190} : (Color){210, 220, 207, 185};
+        DrawLineEx(start, endA, 4.0f, slashColor);
+        DrawLineEx(start, endB, 4.0f, slashColor);
+    }
 
     for (i = 0; i < combat->enemyCount; ++i) {
         const GameEnemy *enemy = &combat->enemies[i];
