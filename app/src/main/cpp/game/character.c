@@ -50,16 +50,16 @@ void CharacterInit(Character *character)
     }
 
     character->inventory[0] = (CharacterItem){
-        "Iron sword", EQUIPMENT_WEAPON, 2, 0, 0, 1, true
+        "Iron sword", EQUIPMENT_WEAPON, 2, 0, 0, 1, 0, true
     };
     character->inventory[1] = (CharacterItem){
-        "Leather armor", EQUIPMENT_ARMOR, 0, 2, 0, 1, true
+        "Leather armor", EQUIPMENT_ARMOR, 0, 2, 0, 1, 0, true
     };
     character->inventory[2] = (CharacterItem){
-        "Copper ring", EQUIPMENT_RING, 0, 0, 2, 1, true
+        "Copper ring", EQUIPMENT_RING, 0, 0, 2, 1, 0, true
     };
     character->inventory[3] = (CharacterItem){
-        "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 2, false
+        "Healing herb", EQUIPMENT_CHARM, 0, 0, 0, 2, 25, false
     };
 }
 
@@ -162,6 +162,11 @@ void CharacterUpdate(Character *character)
                         character->equipped[slot] = i;
                     }
                 }
+            } else if (item->name != NULL && item->healAmount > 0 &&
+                       item->quantity > 0) {
+                character->pendingHealing += item->healAmount;
+                --item->quantity;
+                if (item->quantity <= 0) item->name = NULL;
             }
             break;
         }
@@ -221,6 +226,16 @@ void CharacterDrawUI(const Character *character)
         }
     }
 
-    DrawText("Tap item to equip. I / TAB: close",
-             left + 18, top + panelHeight - 24, 11, UI_TEXT);
+    if (character->selectedSlot >= 0 &&
+        character->selectedSlot < CHARACTER_INVENTORY_SIZE &&
+        character->inventory[character->selectedSlot].name != NULL) {
+        const CharacterItem *selected = &character->inventory[character->selectedSlot];
+        DrawText(TextFormat("%s  +STR %d  +AGI %d  +INT %d  HEAL %d",
+                            selected->name, selected->strength,
+                            selected->agility, selected->intellect,
+                            selected->healAmount),
+                 left + 18, top + panelHeight - 42, 10, UI_TEXT);
+    }
+    DrawText("Tap item to equip/use. I / TAB: close",
+             left + 18, top + panelHeight - 24, 10, UI_TEXT);
 }
