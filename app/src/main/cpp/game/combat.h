@@ -49,7 +49,8 @@ typedef struct CombatState {
 void CombatInit(CombatState *combat, Vector2 spawn);
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   Vector2 movement, float deltaTime);
-void CombatDraw(const CombatState *combat);
+void CombatDrawWorld(const CombatState *combat);
+void CombatDrawUI(const CombatState *combat);
 bool CombatIsDodging(const CombatState *combat);
 
 #endif
