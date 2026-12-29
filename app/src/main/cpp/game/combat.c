@@ -132,6 +132,7 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center,
                       (i < 5 ? ENEMY_SKELETON : ENEMY_BRUTE);
         enemy->hp = enemy->type == ENEMY_GOBLIN ? 42.0f :
                     enemy->type == ENEMY_SKELETON ? 34.0f : 88.0f;
+        enemy->maxHp = enemy->hp;
         enemy->attackCooldown = 0.6f + (float)i * 0.17f;
         enemy->hitFlash = 0.0f;
         enemy->radius = enemy->type == ENEMY_BRUTE ? 16.0f : 12.0f;
@@ -473,13 +474,13 @@ void CombatDrawWorld(const CombatState *combat)
                    (int)(enemy->position.y - 6.0f), 1.5f,
                    (Color){205, 190, 142, 255});
 
-        if (enemy->hp < 42.0f) {
-            DrawRectangle((int)(enemy->position.x - 13.0f),
-                          (int)(enemy->position.y - 21.0f), 26, 3,
+        if (enemy->hp < enemy->maxHp) {
+            DrawRectangle((int)(enemy->position.x - 15.0f),
+                          (int)(enemy->position.y - enemy->radius - 9.0f), 30, 4,
                           (Color){40, 35, 31, 230});
-            DrawRectangle((int)(enemy->position.x - 13.0f),
-                          (int)(enemy->position.y - 21.0f),
-                          (int)(26.0f * enemy->hp / 42.0f), 3,
+            DrawRectangle((int)(enemy->position.x - 15.0f),
+                          (int)(enemy->position.y - enemy->radius - 9.0f),
+                          (int)(30.0f * enemy->hp / enemy->maxHp), 4,
                           (Color){151, 69, 53, 255});
         }
     }
