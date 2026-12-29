@@ -246,7 +246,8 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     prop->position = position;
     prop->type = type;
     prop->radius = type == GAME_PROP_TREE ? 13.0f :
-                   type == GAME_PROP_ROCK ? 15.0f : 8.0f;
+                   type == GAME_PROP_ROCK ? 15.0f :
+                   type == GAME_PROP_CAMPFIRE ? 10.0f : 8.0f;
 }
 
 static void generateProps(Game *game)
@@ -446,6 +447,22 @@ static void drawRock(const GameProp *prop)
     DrawCircle((int)(x + 5.0f), (int)(y + 2.0f), 6.0f, (Color){106, 108, 99, 255});
 }
 
+static void drawCampfire(const GameProp *prop, float time)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+    const float flicker = 1.0f + sinf(time * 13.0f) * 0.12f;
+
+    DrawEllipse((int)x, (int)(y + 8.0f), 18.0f, 7.0f, (Color){0, 0, 0, 90});
+    DrawLine((int)(x - 13.0f), (int)(y + 5.0f),
+             (int)(x + 13.0f), (int)(y - 4.0f), (Color){88, 52, 31, 255});
+    DrawLine((int)(x - 12.0f), (int)(y - 5.0f),
+             (int)(x + 12.0f), (int)(y + 5.0f), (Color){105, 65, 38, 255});
+    DrawCircle((int)x, (int)(y - 5.0f), 8.0f * flicker, (Color){172, 75, 35, 220});
+    DrawCircle((int)x, (int)(y - 7.0f), 5.0f * flicker, (Color){226, 151, 61, 255});
+    DrawCircle((int)x, (int)(y - 8.0f), 2.5f, (Color){247, 215, 132, 255});
+}
+
 static void drawStump(const GameProp *prop)
 {
     const float x = prop->position.x;
@@ -543,7 +560,8 @@ static void drawWorld(const Game *game)
             const GameProp *prop = &game->props[items[i].propIndex];
             if (prop->type == GAME_PROP_TREE) drawTree(prop);
             else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
-            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);\n            else drawStump(prop);
+            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);\n            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);
+            else drawStump(prop);
         }
     }
 }
@@ -600,6 +618,10 @@ void GameInit(Game *game)
     memset(game, 0, sizeof(*game));
     generateGround(game);
     generateProps(game);
+    addProp(game, GAME_PROP_CAMPFIRE, (Vector2){
+        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f - 230.0f,
+        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f - 160.0f
+    });
 
     game->playerPosition = (Vector2){
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
