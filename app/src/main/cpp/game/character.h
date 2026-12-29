@@ -26,6 +26,7 @@ typedef struct CharacterItem {
     int strength;
     int agility;
     int intellect;
+    int defense;
     int quantity;
     CharacterWeaponType weaponType;
     int healAmount;
@@ -53,5 +54,6 @@ float CharacterMoveSpeed(const Character *character);
 float CharacterAttackDamage(const Character *character);
 CharacterWeaponType CharacterAttackMode(const Character *character);
 const char *CharacterWeaponName(CharacterWeaponType weaponType);
+float CharacterDefense(const Character *character);
 
 #endif
