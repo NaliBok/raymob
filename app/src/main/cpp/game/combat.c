@@ -1,0 +1,413 @@
+#include "combat.h"
+
+#include <math.h>
+#include <string.h>
+
+#define PI_F 3.14159265358979323846f
+#define PLAYER_ATTACK_RANGE 76.0f
+#define PLAYER_ATTACK_RATE 0.34f
+#define ENEMY_SPEED 62.0f
+
+static float clampf(float value, float low, float high)
+{
+    if (value < low) return low;
+    if (value > high) return high;
+    return value;
+}
+
+static float lengthSquared(Vector2 v)
+{
+    return v.x * v.x + v.y * v.y;
+}
+
+static float distanceSquared(Vector2 a, Vector2 b)
+{
+    const Vector2 d = {a.x - b.x, a.y - b.y};
+    return lengthSquared(d);
+}
+
+static Vector2 normalize(Vector2 v)
+{
+    const float len = sqrtf(lengthSquared(v));
+    if (len <= 0.0001f) return (Vector2){0.0f, 0.0f};
+    return (Vector2){v.x / len, v.y / len};
+}
+
+static bool pointInButton(Vector2 p, Vector2 center, float radius)
+{
+    return distanceSquared(p, center) <= radius * radius;
+}
+
+static bool touchInButton(Vector2 center, float radius)
+{
+    int i;
+    for (i = 0; i < GetTouchPointCount(); ++i) {
+        if (pointInButton(GetTouchPosition(i), center, radius)) return true;
+    }
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) &&
+        pointInButton(GetMousePosition(), center, radius)) return true;
+    return false;
+}
+
+static int findFreeProjectile(CombatState *combat)
+{
+    int i;
+    for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+        if (!combat->projectiles[i].active) return i;
+    }
+    return -1;
+}
+
+static void spawnProjectile(CombatState *combat, Vector2 origin,
+                            Vector2 direction, float speed,
+                            float damage, float life)
+{
+    const int slot = findFreeProjectile(combat);
+    GameProjectile *projectile;
+
+    if (slot < 0) return;
+
+    projectile = &combat->projectiles[slot];
+    projectile->position = origin;
+    projectile->velocity = (Vector2){direction.x * speed, direction.y * speed};
+    projectile->life = life;
+    projectile->damage = damage;
+    projectile->active = true;
+    ++combat->activeProjectiles;
+}
+
+static int nearestEnemy(const CombatState *combat, Vector2 position,
+                        float maxDistance)
+{
+    int best = -1;
+    float bestDistance = maxDistance * maxDistance;
+    int i;
+
+    for (i = 0; i < combat->enemyCount; ++i) {
+        const GameEnemy *enemy = &combat->enemies[i];
+        const float d = distanceSquared(position, enemy->position);
+        if (enemy->alive && d < bestDistance) {
+            bestDistance = d;
+            best = i;
+        }
+    }
+
+    return best;
+}
+
+static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
+{
+    if (!enemy->alive) return;
+    enemy->hp -= damage;
+    enemy->hitFlash = 0.12f;
+
+    if (enemy->hp <= 0.0f) {
+        enemy->hp = 0.0f;
+        enemy->alive = false;
+        ++combat->kills;
+    }
+}
+
+static void spawnEnemyGroup(CombatState *combat, Vector2 center)
+{
+    static const Vector2 offsets[7] = {
+        {-210.0f, -160.0f}, {-245.0f, -125.0f}, {-185.0f, -120.0f},
+        {220.0f, 150.0f}, {250.0f, 180.0f}, {190.0f, 205.0f},
+        {290.0f, -130.0f}
+    };
+    int i;
+
+    combat->enemyCount = 7;
+    for (i = 0; i < combat->enemyCount; ++i) {
+        GameEnemy *enemy = &combat->enemies[i];
+        enemy->position = (Vector2){
+            center.x + offsets[i].x,
+            center.y + offsets[i].y
+        };
+        enemy->velocity = (Vector2){0.0f, 0.0f};
+        enemy->hp = 42.0f;
+        enemy->attackCooldown = 0.5f + (float)i * 0.13f;
+        enemy->hitFlash = 0.0f;
+        enemy->radius = 12.0f;
+        enemy->alive = true;
+    }
+}
+
+static void performAttack(CombatState *combat, Vector2 playerPosition)
+{
+    const int target = nearestEnemy(combat, playerPosition, 390.0f);
+    Vector2 direction = combat->facing;
+
+    if (target >= 0) {
+        const Vector2 delta = {
+            combat->enemies[target].position.x - playerPosition.x,
+            combat->enemies[target].position.y - playerPosition.y
+        };
+        direction = normalize(delta);
+    }
+
+    if (lengthSquared(direction) < 0.1f) direction = (Vector2){1.0f, 0.0f};
+
+    spawnProjectile(combat,
+        (Vector2){playerPosition.x + direction.x * 17.0f,
+                  playerPosition.y - 5.0f + direction.y * 17.0f},
+        direction, 470.0f, 18.0f, 1.15f);
+}
+
+static void performAbility(CombatState *combat, Vector2 playerPosition)
+{
+    int i;
+    const int count = 12;
+
+    for (i = 0; i < count; ++i) {
+        const float angle = (2.0f * PI_F * (float)i) / (float)count;
+        const Vector2 direction = {cosf(angle), sinf(angle)};
+        spawnProjectile(combat, playerPosition, direction,
+                        330.0f, 24.0f, 1.0f);
+    }
+
+    combat->abilityTimer = 0.18f;
+}
+
+void CombatInit(CombatState *combat, Vector2 spawn)
+{
+    if (combat == NULL) return;
+
+    memset(combat, 0, sizeof(*combat));
+    combat->playerHp = 100.0f;
+    combat->playerMaxHp = 100.0f;
+    combat->facing = (Vector2){1.0f, 0.0f};
+    spawnEnemyGroup(combat, spawn);
+}
+
+bool CombatIsDodging(const CombatState *combat)
+{
+    return combat != NULL && combat->dodgeTime > 0.0f;
+}
+
+void CombatUpdate(CombatState *combat, Vector2 playerPosition,
+                  Vector2 movement, float deltaTime)
+{
+    const int screenWidth = GetScreenWidth();
+    const int screenHeight = GetScreenHeight();
+    const float buttonRadius = clampf((float)screenWidth * 0.045f, 27.0f, 42.0f);
+    const Vector2 attackButton = {(float)screenWidth - buttonRadius * 1.55f,
+                                  (float)screenHeight - buttonRadius * 2.0f};
+    const Vector2 dodgeButton = {(float)screenWidth - buttonRadius * 3.25f,
+                                 (float)screenHeight - buttonRadius * 1.15f};
+    const Vector2 abilityButton = {(float)screenWidth - buttonRadius * 1.55f,
+                                   (float)screenHeight - buttonRadius * 4.0f};
+    bool attackHeld;
+    bool dodgeHeld;
+    bool abilityHeld;
+    int i;
+
+    if (combat == NULL) return;
+
+    deltaTime = clampf(deltaTime, 0.0f, 0.05f);
+    combat->attackCooldown = fmaxf(0.0f, combat->attackCooldown - deltaTime);
+    combat->dodgeCooldown = fmaxf(0.0f, combat->dodgeCooldown - deltaTime);
+    combat->dodgeTime = fmaxf(0.0f, combat->dodgeTime - deltaTime);
+    combat->invulnerability = fmaxf(0.0f, combat->invulnerability - deltaTime);
+    combat->hurtFlash = fmaxf(0.0f, combat->hurtFlash - deltaTime);
+    combat->abilityCooldown = fmaxf(0.0f, combat->abilityCooldown - deltaTime);
+    combat->abilityTimer = fmaxf(0.0f, combat->abilityTimer - deltaTime);
+
+    if (lengthSquared(movement) > 0.1f) combat->facing = normalize(movement);
+
+    attackHeld = touchInButton(attackButton, buttonRadius) ||
+                 IsKeyDown(KEY_J) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+    dodgeHeld = touchInButton(dodgeButton, buttonRadius * 0.9f) ||
+                IsKeyPressed(KEY_SPACE);
+    abilityHeld = touchInButton(abilityButton, buttonRadius * 0.9f) ||
+                  IsKeyPressed(KEY_K);
+
+    if (dodgeHeld && !combat->dodgeWasHeld && combat->dodgeCooldown <= 0.0f) {
+        Vector2 direction = lengthSquared(movement) > 0.1f ?
+                            normalize(movement) : combat->facing;
+        combat->facing = direction;
+        combat->dodgeTime = 0.22f;
+        combat->dodgeCooldown = 1.05f;
+        combat->invulnerability = 0.32f;
+    }
+    combat->dodgeWasHeld = dodgeHeld;
+
+    if (abilityHeld && !combat->abilityWasHeld &&
+        combat->abilityCooldown <= 0.0f) {
+        performAbility(combat, playerPosition);
+        combat->abilityCooldown = 5.0f;
+    }
+    combat->abilityWasHeld = abilityHeld;
+
+    if (attackHeld && combat->attackCooldown <= 0.0f) {
+        performAttack(combat, playerPosition);
+        combat->attackCooldown = PLAYER_ATTACK_RATE;
+    }
+    combat->attackHeld = attackHeld;
+
+    for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+        GameProjectile *projectile = &combat->projectiles[i];
+        int j;
+
+        if (!projectile->active) continue;
+
+        projectile->position.x += projectile->velocity.x * deltaTime;
+        projectile->position.y += projectile->velocity.y * deltaTime;
+        projectile->life -= deltaTime;
+
+        if (projectile->life <= 0.0f) {
+            projectile->active = false;
+            --combat->activeProjectiles;
+            continue;
+        }
+
+        for (j = 0; j < combat->enemyCount; ++j) {
+            GameEnemy *enemy = &combat->enemies[j];
+            const float hitRadius = enemy->radius + 7.0f;
+            if (enemy->alive &&
+                distanceSquared(projectile->position, enemy->position) <
+                hitRadius * hitRadius) {
+                damageEnemy(combat, enemy, projectile->damage);
+                projectile->active = false;
+                --combat->activeProjectiles;
+                break;
+            }
+        }
+    }
+
+    for (i = 0; i < combat->enemyCount; ++i) {
+        GameEnemy *enemy = &combat->enemies[i];
+        Vector2 delta;
+        float distance;
+
+        if (!enemy->alive) continue;
+        enemy->hitFlash = fmaxf(0.0f, enemy->hitFlash - deltaTime);
+        enemy->attackCooldown = fmaxf(0.0f, enemy->attackCooldown - deltaTime);
+
+        delta = (Vector2){playerPosition.x - enemy->position.x,
+                          playerPosition.y - enemy->position.y};
+        distance = sqrtf(lengthSquared(delta));
+
+        if (distance > 29.0f) {
+            const Vector2 direction = normalize(delta);
+            enemy->velocity = (Vector2){direction.x * ENEMY_SPEED,
+                                        direction.y * ENEMY_SPEED};
+            enemy->position.x += enemy->velocity.x * deltaTime;
+            enemy->position.y += enemy->velocity.y * deltaTime;
+        } else {
+            enemy->velocity = (Vector2){0.0f, 0.0f};
+            if (enemy->attackCooldown <= 0.0f &&
+                combat->invulnerability <= 0.0f &&
+                combat->dodgeTime <= 0.0f) {
+                combat->playerHp = fmaxf(0.0f, combat->playerHp - 9.0f);
+                combat->hurtFlash = 0.18f;
+                enemy->attackCooldown = 0.85f;
+            }
+        }
+    }
+
+    /* Respawn the test encounter only after it has been completely cleared. */
+    if (combat->kills >= 7 && combat->enemyCount == 7) {
+        combat->enemyCount = 0;
+    }
+
+    (void)abilityButton;
+}
+
+void CombatDraw(const CombatState *combat)
+{
+    int i;
+    const int width = GetScreenWidth();
+    const int height = GetScreenHeight();
+    const float radius = clampf((float)width * 0.045f, 27.0f, 42.0f);
+    const Vector2 attack = {(float)width - radius * 1.55f,
+                            (float)height - radius * 2.0f};
+    const Vector2 dodge = {(float)width - radius * 3.25f,
+                           (float)height - radius * 1.15f};
+    const Vector2 ability = {(float)width - radius * 1.55f,
+                             (float)height - radius * 4.0f};
+
+    if (combat == NULL) return;
+
+    for (i = 0; i < combat->enemyCount; ++i) {
+        const GameEnemy *enemy = &combat->enemies[i];
+        const Color body = enemy->hitFlash > 0.0f ?
+            (Color){222, 190, 151, 255} : (Color){103, 119, 77, 255};
+        if (!enemy->alive) continue;
+
+        DrawEllipse((int)enemy->position.x, (int)(enemy->position.y + 8.0f),
+                    13.0f, 6.0f, (Color){0, 0, 0, 90});
+        DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 3.0f),
+                   11.0f, (Color){45, 50, 37, 255});
+        DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 5.0f),
+                   8.0f, body);
+        DrawRectangle((int)(enemy->position.x - 7.0f),
+                      (int)(enemy->position.y + 1.0f), 14, 8,
+                      (Color){62, 72, 48, 255});
+        DrawCircle((int)(enemy->position.x - 3.0f),
+                   (int)(enemy->position.y - 6.0f), 1.5f,
+                   (Color){205, 190, 142, 255});
+        DrawCircle((int)(enemy->position.x + 3.0f),
+                   (int)(enemy->position.y - 6.0f), 1.5f,
+                   (Color){205, 190, 142, 255});
+
+        if (enemy->hp < 42.0f) {
+            DrawRectangle((int)(enemy->position.x - 13.0f),
+                          (int)(enemy->position.y - 21.0f), 26, 3,
+                          (Color){40, 35, 31, 230});
+            DrawRectangle((int)(enemy->position.x - 13.0f),
+                          (int)(enemy->position.y - 21.0f),
+                          (int)(26.0f * enemy->hp / 42.0f), 3,
+                          (Color){151, 69, 53, 255});
+        }
+    }
+
+    for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+        const GameProjectile *projectile = &combat->projectiles[i];
+        if (!projectile->active) continue;
+        DrawCircleV(projectile->position, 5.0f, (Color){190, 160, 92, 255});
+        DrawCircleV(projectile->position, 2.0f, (Color){245, 220, 160, 255});
+    }
+
+    DrawCircleV(attack, radius, (Color){25, 28, 24, 175});
+    DrawCircleLines((int)attack.x, (int)attack.y, radius,
+                    (Color){185, 164, 125, 210});
+    DrawText("ATK", (int)attack.x - 15, (int)attack.y - 7, 14,
+             (Color){228, 219, 194, 255});
+
+    DrawCircleV(dodge, radius * 0.84f, (Color){25, 28, 24, 175});
+    DrawCircleLines((int)dodge.x, (int)dodge.y, radius * 0.84f,
+                    (Color){142, 163, 174, 210});
+    DrawText("DODGE", (int)dodge.x - 22, (int)dodge.y - 6, 11,
+             (Color){211, 221, 225, 255});
+
+    DrawCircleV(ability, radius * 0.84f, (Color){25, 28, 24, 175});
+    DrawCircleLines((int)ability.x, (int)ability.y, radius * 0.84f,
+                    (Color){151, 117, 177, 210});
+    DrawText("SKILL", (int)ability.x - 17, (int)ability.y - 6, 11,
+             (Color){221, 202, 231, 255});
+
+    DrawRectangle(14, 61, 152, 8, (Color){35, 34, 31, 220});
+    DrawRectangle(14, 61, (int)(152.0f * combat->playerHp /
+                               combat->playerMaxHp), 8,
+                  (Color){151, 65, 53, 255});
+    DrawText(TextFormat("HP %.0f/%.0f", combat->playerHp,
+                        combat->playerMaxHp), 14, 74, 12,
+             (Color){220, 218, 204, 255});
+    DrawText(TextFormat("KILLS %d", combat->kills), 14, 91, 12,
+             (Color){193, 194, 177, 255});
+
+    if (combat->hurtFlash > 0.0f) {
+        DrawRectangle(0, 0, width, height,
+                      (Color){130, 35, 27, (unsigned char)(combat->hurtFlash * 1100.0f)});
+    }
+
+    if (combat->playerHp <= 0.0f) {
+        const char *label = "YOU DIED";
+        const int fontSize = 34;
+        DrawRectangle(0, 0, width, height, (Color){0, 0, 0, 170});
+        DrawText(label, width / 2 - MeasureText(label, fontSize) / 2,
+                 height / 2 - fontSize / 2, fontSize,
+                 (Color){211, 205, 191, 255});
+    }
+}
