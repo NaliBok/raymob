@@ -241,6 +241,14 @@ static bool propPositionAllowed(const Game *game, Vector2 position)
     }
 
     {
+        const float caveX = 32.5f * tile;
+        const float caveY = 24.5f * tile;
+        const float caveDx = position.x - caveX;
+        const float caveDy = position.y - caveY;
+        if (caveDx * caveDx + caveDy * caveDy < 100.0f * 100.0f) return false;
+    }
+
+    {
         int i;
         for (i = 0; i < game->propCount; ++i) {
             const float dxProp = position.x - game->props[i].position.x;
@@ -453,6 +461,42 @@ static Vector2 readMovement(Game *game)
     }
 
     return movement;
+}
+
+static bool interactPressed(const Game *game)
+{
+    Vector2 screenPoint;
+    Vector2 worldPoint;
+    int i;
+
+    if (IsKeyPressed(KEY_E)) return true;
+    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+        screenPoint = GetMousePosition();
+        worldPoint = GetScreenToWorld2D(screenPoint, game->camera);
+        if (!game->inDungeon) {
+            return distanceSquared(worldPoint, game->caveEntrance) < 100.0f * 100.0f;
+        }
+        return distanceSquared(worldPoint,
+            (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
+                      11.0f * GAME_TILE_SIZE + 24.0f}) < 100.0f * 100.0f;
+    }
+
+    if (IsGestureDetected(GESTURE_TAP)) {
+        for (i = 0; i < GetTouchPointCount(); ++i) {
+            screenPoint = GetTouchPosition(i);
+            worldPoint = GetScreenToWorld2D(screenPoint, game->camera);
+            if (!game->inDungeon &&
+                distanceSquared(worldPoint, game->caveEntrance) <
+                100.0f * 100.0f) return true;
+            if (game->inDungeon &&
+                distanceSquared(worldPoint,
+                    (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
+                              11.0f * GAME_TILE_SIZE + 24.0f}) <
+                100.0f * 100.0f) return true;
+        }
+    }
+
+    return false;
 }
 
 static void updateCamera(Game *game)
@@ -774,7 +818,7 @@ void GameUpdate(Game *game, float deltaTime)
         return;
     }
 
-    if (!game->character.inventoryOpen && IsKeyPressed(KEY_E)) {
+    if (!game->character.inventoryOpen && interactPressed(game)) {
         const Vector2 dungeonExit = {
             8.0f * GAME_TILE_SIZE + 24.0f,
             11.0f * GAME_TILE_SIZE + 24.0f
