@@ -302,6 +302,8 @@ void CharacterDrawUI(const Character *character)
              left + 110, top + 44, 13, UI_TEXT);
     DrawText(TextFormat("INT %d", CharacterIntellect(character)),
              left + 202, top + 44, 13, UI_TEXT);
+    DrawText(TextFormat("DEF %.0f", CharacterDefense(character)),
+             left + 270, top + 44, 13, UI_TEXT);
 
     for (i = 0; i < CHARACTER_INVENTORY_SIZE; ++i) {
         const int col = i % 4;
