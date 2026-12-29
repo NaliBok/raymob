@@ -1272,32 +1272,48 @@ void GameUpdate(Game *game, float deltaTime)
             {24.0f, 24.0f}, {12.0f, 24.0f}, {36.0f, 24.0f},
             {24.0f, 12.0f}, {24.0f, 36.0f}
         };
+        static const Vector2 enemyOffsets[5] = {
+            {-44.0f, -22.0f}, {-12.0f, -48.0f}, {34.0f, -28.0f},
+            {-30.0f, 27.0f}, {29.0f, 43.0f}
+        };
         const int chunkX = chunkForPosition(game->playerPosition.x);
         const int chunkY = chunkForPosition(game->playerPosition.y);
-        Vector2 spawn = {
-            (float)chunkX * WORLD_CHUNK_TILES * GAME_TILE_SIZE +
-                24.0f * GAME_TILE_SIZE,
-            (float)chunkY * WORLD_CHUNK_TILES * GAME_TILE_SIZE +
-                24.0f * GAME_TILE_SIZE
-        };
+        Vector2 spawn = {0.0f, 0.0f};
+        bool spawnValid = false;
         int candidate;
 
-        for (candidate = 0; candidate < 5; ++candidate) {
+        for (candidate = 0; candidate < 5 && !spawnValid; ++candidate) {
             Vector2 test = {
                 ((float)chunkX * WORLD_CHUNK_TILES + spawnOffsets[candidate].x) *
                     GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
                 ((float)chunkY * WORLD_CHUNK_TILES + spawnOffsets[candidate].y) *
                     GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
             };
-            if (!collidesAt(game, test)) {
+            int enemyIndex;
+            bool clearArea = true;
+
+            for (enemyIndex = 0; enemyIndex < 5; ++enemyIndex) {
+                const Vector2 enemyPosition = {
+                    test.x + enemyOffsets[enemyIndex].x,
+                    test.y + enemyOffsets[enemyIndex].y
+                };
+                if (collidesAtRadius(game, enemyPosition, 12.0f)) {
+                    clearArea = false;
+                    break;
+                }
+            }
+
+            if (clearArea) {
                 spawn = test;
-                break;
+                spawnValid = true;
             }
         }
 
-        CombatSpawnChunkEncounter(&game->combat, game->playerPosition, spawn,
-            (int)WorldGetBiome(&game->world, chunkX, chunkY),
-            WorldChunkSeed(&game->world, chunkX, chunkY));
+        if (spawnValid) {
+            CombatSpawnChunkEncounter(&game->combat, game->playerPosition, spawn,
+                (int)WorldGetBiome(&game->world, chunkX, chunkY),
+                WorldChunkSeed(&game->world, chunkX, chunkY));
+        }
     }
 
     if (!game->character.inventoryOpen) {
