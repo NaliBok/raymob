@@ -3,6 +3,7 @@
 
 #include "raylib.h"
 #include "character.h"
+#include <stdint.h>
 #include <stdbool.h>
 
 #define GAME_MAX_ENEMIES 24
