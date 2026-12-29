@@ -9,6 +9,7 @@
 #define TILE_GRASS 0
 #define TILE_PATH  1
 #define TILE_STONE 2
+#define TILE_WALL  3
 
 #define PLAYER_RADIUS 11.0f
 #define PLAYER_SPEED 190.0f
@@ -27,6 +28,7 @@ static const Color COLOR_GRASS_C = {39, 55, 41, 255};
 static const Color COLOR_PATH_A = {77, 68, 53, 255};
 static const Color COLOR_PATH_B = {83, 73, 56, 255};
 static const Color COLOR_STONE = {67, 68, 63, 255};
+static const Color COLOR_DUNGEON_WALL = {32, 34, 32, 255};
 static const Color COLOR_TREE_TRUNK = {70, 48, 32, 255};
 static const Color COLOR_TREE_DARK = {22, 38, 27, 255};
 static const Color COLOR_TREE_MID = {31, 52, 35, 255};
@@ -70,7 +72,7 @@ static void saveGame(const Game *game)
     data.baseAgility = game->character.baseAgility;
     data.baseIntellect = game->character.baseIntellect;
     memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
-    data.kills = game->combat.kills;
+    data.kills = game->combat.kills;\n    data.inDungeon = game->inDungeon ? 1 : 0;
     (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
 }
 
@@ -94,7 +96,7 @@ static void loadGame(Game *game)
         game->character.baseStrength = data->baseStrength;
         game->character.baseAgility = data->baseAgility;
         game->character.baseIntellect = data->baseIntellect;
-        game->combat.kills = data->kills;
+        game->combat.kills = data->kills;\n        game->inDungeon = data->inDungeon != 0;\n        if (game->inDungeon) {\n            generateDungeon(game);\n            game->propCount = 0;\n            game->playerPosition = (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,\n                                             11.0f * GAME_TILE_SIZE + 24.0f};\n        }
 
         for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
             const int index = data->equipped[i];
@@ -242,7 +244,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
     GameProp *prop;
 
     if (game->propCount >= GAME_MAX_PROPS) return;
-    if (type != GAME_PROP_CAMPFIRE && !propPositionAllowed(game, position)) return;
+    if (type != GAME_PROP_CAMPFIRE && type != GAME_PROP_CAVE_ENTRANCE &&\n        !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
     prop->position = position;
@@ -274,6 +276,47 @@ static void generateProps(Game *game)
     }
 }
 
+static void carveRoom(Game *game, int left, int top, int right, int bottom)
+{
+    int x;
+    int y;
+
+    for (y = top; y <= bottom; ++y) {
+        for (x = left; x <= right; ++x) {
+            if (x > 0 && y > 0 &&
+                x < GAME_MAP_WIDTH - 1 && y < GAME_MAP_HEIGHT - 1) {
+                game->tiles[y][x] = TILE_STONE;
+            }
+        }
+    }
+}
+
+static void generateDungeon(Game *game)
+{
+    int x;
+    int y;
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+            game->tiles[y][x] = TILE_WALL;
+        }
+    }
+
+    /* Four rooms connected by deliberate corridors. */
+    carveRoom(game, 4, 6, 14, 17);
+    carveRoom(game, 20, 6, 32, 16);
+    carveRoom(game, 19, 24, 32, 37);
+    carveRoom(game, 35, 27, 44, 40);
+
+    for (x = 14; x <= 20; ++x) game->tiles[11][x] = TILE_STONE;
+    for (y = 16; y <= 24; ++y) game->tiles[y][26] = TILE_STONE;
+    for (x = 32; x <= 35; ++x) game->tiles[32][x] = TILE_STONE;
+
+    /* Narrow side passages connect the upper and lower chambers. */
+    for (y = 12; y <= 15; ++y) game->tiles[y][26] = TILE_STONE;
+    for (x = 28; x <= 31; ++x) game->tiles[32][x] = TILE_STONE;
+}
+
 static bool collidesWithProps(const Game *game, Vector2 position)
 {
     int i;
@@ -294,7 +337,7 @@ static bool collidesAt(const Game *game, Vector2 position)
     const float worldWidth = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE);
     const float worldHeight = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE);
 
-    if (position.x < PLAYER_RADIUS ||
+    if (game->inDungeon) {\n        const int tileX = (int)(position.x / GAME_TILE_SIZE);\n        const int tileY = (int)(position.y / GAME_TILE_SIZE);\n        if (tileX < 0 || tileY < 0 || tileX >= GAME_MAP_WIDTH ||\n            tileY >= GAME_MAP_HEIGHT || game->tiles[tileY][tileX] == TILE_WALL) {\n            return true;\n        }\n    }\n\n    if (position.x < PLAYER_RADIUS ||
         position.y < PLAYER_RADIUS ||
         position.x > worldWidth - PLAYER_RADIUS ||
         position.y > worldHeight - PLAYER_RADIUS) {
@@ -463,6 +506,21 @@ static void drawCampfire(const GameProp *prop, float time)
     DrawCircle((int)x, (int)(y - 5.0f), 8.0f * flicker, (Color){172, 75, 35, 220});
     DrawCircle((int)x, (int)(y - 7.0f), 5.0f * flicker, (Color){226, 151, 61, 255});
     DrawCircle((int)x, (int)(y - 8.0f), 2.5f, (Color){247, 215, 132, 255});
+}
+
+static void drawCaveEntrance(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+
+    DrawEllipse((int)x, (int)(y + 13.0f), 31.0f, 10.0f, (Color){0, 0, 0, 110});
+    DrawRectangle((int)(x - 24.0f), (int)(y - 28.0f), 48, 42,
+                  (Color){59, 62, 57, 255});
+    DrawCircle((int)x, (int)(y - 9.0f), 23.0f, (Color){76, 78, 70, 255});
+    DrawRectangle((int)(x - 16.0f), (int)(y - 10.0f), 32, 28,
+                  (Color){10, 12, 11, 255});
+    DrawRectangle((int)(x - 19.0f), (int)(y + 15.0f), 38, 5,
+                  (Color){55, 58, 52, 255});
 }
 
 static void drawStump(const GameProp *prop)
@@ -697,7 +755,7 @@ void GameDraw(const Game *game)
     CombatDrawWorld(&game->combat);
     EndMode2D();
 
-    drawHud(game);
+    drawHud(game);\n    if (game->inDungeon) DrawText("DUNGEON", 14, 58, 14, COLOR_UI);\n    else DrawText("E: ENTER CAVE", 14, 58, 12, COLOR_UI);
     drawJoystick(game);
     CombatDrawUI(&game->combat);
     CharacterDrawUI(&game->character);
