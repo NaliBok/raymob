@@ -117,6 +117,8 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center)
     };
     int i;
 
+    center.x -= 230.0f;
+    center.y -= 160.0f;
     combat->enemyCount = 7;
     for (i = 0; i < combat->enemyCount; ++i) {
         GameEnemy *enemy = &combat->enemies[i];
@@ -163,7 +165,7 @@ static void performAbility(CombatState *combat, Vector2 playerPosition, float da
         const float angle = (2.0f * PI_F * (float)i) / (float)count;
         const Vector2 direction = {cosf(angle), sinf(angle)};
         spawnProjectile(combat, playerPosition, direction,
-                        330.0f, 24.0f, 1.0f);
+                        330.0f, damage * 1.35f, 1.0f);
     }
 
     combat->abilityTimer = 0.18f;
