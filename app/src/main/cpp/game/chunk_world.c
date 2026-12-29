@@ -47,11 +47,6 @@ static void generateCentralChunk(WorldChunk *chunk)
     for (y = 0; y < WORLD_CHUNK_TILES; ++y) {
         for (x = 0; x < WORLD_CHUNK_TILES; ++x) {
             chunk->tiles[y][x] = WORLD_TILE_GRASS;
-            if (x == 0 || y == 0 ||
-                x == WORLD_CHUNK_TILES - 1 ||
-                y == WORLD_CHUNK_TILES - 1) {
-                chunk->tiles[y][x] = WORLD_TILE_STONE;
-            }
         }
     }
 
