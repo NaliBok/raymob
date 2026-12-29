@@ -48,6 +48,7 @@ typedef struct GameProjectile {
     Vector2 velocity;
     float life;
     float damage;
+    float splashRadius;
     bool hostile;
     bool active;
 } GameProjectile;
