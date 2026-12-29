@@ -205,6 +205,23 @@ static bool propPositionAllowed(const Game *game, Vector2 position)
     if (dx * dx + dy * dy < 235.0f * 235.0f) return false;
 
     {
+        const float fireX = centerX - 230.0f;
+        const float fireY = centerY - 160.0f;
+        const float fireDx = position.x - fireX;
+        const float fireDy = position.y - fireY;
+        if (fireDx * fireDx + fireDy * fireDy < 92.0f * 92.0f) return false;
+    }
+
+    {
+        int i;
+        for (i = 0; i < game->propCount; ++i) {
+            const float dxProp = position.x - game->props[i].position.x;
+            const float dyProp = position.y - game->props[i].position.y;
+            if (dxProp * dxProp + dyProp * dyProp < 39.0f * 39.0f) return false;
+        }
+    }
+
+    {
         const int tileX = (int)(position.x / tile);
         const int tileY = (int)(position.y / tile);
         if (tileX < 1 || tileY < 1 ||
@@ -526,7 +543,7 @@ static void drawWorld(const Game *game)
             const GameProp *prop = &game->props[items[i].propIndex];
             if (prop->type == GAME_PROP_TREE) drawTree(prop);
             else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
-            else drawStump(prop);
+            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);\n            else drawStump(prop);
         }
     }
 }
