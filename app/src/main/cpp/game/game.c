@@ -1,7 +1,9 @@
 #include "game.h"
+#include "raymob.h"
 
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define TILE_GRASS 0
@@ -35,6 +37,73 @@ static const Color COLOR_PLAYER_ACCENT = {126, 53, 43, 255};
 static const Color COLOR_UI = {218, 218, 205, 255};
 static const Color COLOR_UI_DARK = {20, 23, 21, 220};
 static const Color COLOR_UI_LINE = {117, 126, 113, 190};
+
+typedef struct GameSaveData {
+    uint32_t magic;
+    float playerX;
+    float playerY;
+    float playerHp;
+    int baseStrength;
+    int baseAgility;
+    int baseIntellect;
+    int equipped[CHARACTER_EQUIPMENT_SLOTS];
+    int kills;
+} GameSaveData;
+
+#define GAME_SAVE_MAGIC 0x4E424731u
+
+static void saveGame(const Game *game)
+{
+    GameSaveData data;
+    if (game == NULL) return;
+
+    memset(&data, 0, sizeof(data));
+    data.magic = GAME_SAVE_MAGIC;
+    data.playerX = game->playerPosition.x;
+    data.playerY = game->playerPosition.y;
+    data.playerHp = game->combat.playerHp;
+    data.baseStrength = game->character.baseStrength;
+    data.baseAgility = game->character.baseAgility;
+    data.baseIntellect = game->character.baseIntellect;
+    memcpy(data.equipped, game->character.equipped, sizeof(data.equipped));
+    data.kills = game->combat.kills;
+    (void)WriteToAppStorage("save.dat", &data, (unsigned int)sizeof(data));
+}
+
+static void loadGame(Game *game)
+{
+    int size = 0;
+    GameSaveData *data;
+    int i;
+
+    if (game == NULL || !IsFileExistsInAppStorage("save.dat")) return;
+    data = (GameSaveData *)ReadFromAppStorage("save.dat", &size);
+    if (data == NULL) return;
+
+    if (size == (int)sizeof(GameSaveData) && data->magic == GAME_SAVE_MAGIC) {
+        const float maxX = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE - PLAYER_RADIUS);
+        const float maxY = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE - PLAYER_RADIUS);
+        game->playerPosition.x = clampFloat(data->playerX, PLAYER_RADIUS, maxX);
+        game->playerPosition.y = clampFloat(data->playerY, PLAYER_RADIUS, maxY);
+        game->combat.playerHp = clampFloat(data->playerHp, 1.0f,
+                                           game->combat.playerMaxHp);
+        game->character.baseStrength = data->baseStrength;
+        game->character.baseAgility = data->baseAgility;
+        game->character.baseIntellect = data->baseIntellect;
+        game->combat.kills = data->kills;
+
+        for (i = 0; i < CHARACTER_EQUIPMENT_SLOTS; ++i) {
+            const int index = data->equipped[i];
+            if (index >= 0 && index < CHARACTER_INVENTORY_SIZE &&
+                game->character.inventory[index].equippable &&
+                (int)game->character.inventory[index].slot == i) {
+                game->character.equipped[i] = index;
+            }
+        }
+    }
+
+    free(data);
+}
 
 static uint32_t randomState = 0x6D2B79F5u;
 
@@ -535,7 +604,7 @@ void GameUpdate(Game *game, float deltaTime)
     if (game == NULL) return;
 
     deltaTime = clampFloat(deltaTime, 0.0f, 0.05f);
-    game->worldTime += deltaTime;
+    game->worldTime += deltaTime;\n    game->saveTimer += deltaTime;
 
     movement = readMovement(game);
     game->playerVelocity.x = movement.x * PLAYER_SPEED;
