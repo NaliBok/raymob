@@ -52,5 +52,6 @@ int CharacterIntellect(const Character *character);
 float CharacterMoveSpeed(const Character *character);
 float CharacterAttackDamage(const Character *character);
 CharacterWeaponType CharacterAttackMode(const Character *character);
+const char *CharacterWeaponName(CharacterWeaponType weaponType);
 
 #endif
