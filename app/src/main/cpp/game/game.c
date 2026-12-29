@@ -663,7 +663,7 @@ static void updateCamera(Game *game)
     float zoomY = (float)height / 540.0f;
     float zoom = zoomX < zoomY ? zoomX : zoomY;
 
-    zoom = clampFloat(zoom, 0.72f, 1.45f);
+    zoom = clampFloat(zoom * game->userZoom, 0.55f, 2.0f);
 
     game->camera.target = game->playerPosition;
     game->camera.offset = (Vector2){(float)width * 0.5f, (float)height * 0.5f};
@@ -1075,6 +1075,7 @@ void GameInit(Game *game)
     if (game == NULL) return;
 
     memset(game, 0, sizeof(*game));
+    game->userZoom = 1.0f;
     game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
     if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
     generateGround(game);
@@ -1114,6 +1115,15 @@ void GameUpdate(Game *game, float deltaTime)
     deltaTime = clampFloat(deltaTime, 0.0f, 0.05f);
     game->worldTime += deltaTime;
     game->saveTimer += deltaTime;
+
+    game->userZoom = clampFloat(game->userZoom + GetMouseWheelMove() * 0.08f,
+                                0.65f, 1.65f);
+    if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD)) {
+        game->userZoom = clampFloat(game->userZoom + 0.1f, 0.65f, 1.65f);
+    }
+    if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT)) {
+        game->userZoom = clampFloat(game->userZoom - 0.1f, 0.65f, 1.65f);
+    }
 
     CharacterUpdate(&game->character);
     if (game->character.pendingHealing > 0) {
