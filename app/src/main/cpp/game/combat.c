@@ -287,7 +287,8 @@ bool CombatIsDodging(const CombatState *combat)
 
 void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                   Vector2 movement, float deltaTime, float attackDamage,
-                  CharacterWeaponType weaponType, float defense)
+                  CharacterWeaponType weaponType, float defense,
+                  float agility)
 {
     const int screenWidth = GetScreenWidth();
     const int screenHeight = GetScreenHeight();
@@ -328,9 +329,11 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
         Vector2 direction = lengthSquared(movement) > 0.1f ?
                             normalize(movement) : combat->facing;
         combat->facing = direction;
-        combat->dodgeTime = 0.22f;
-        combat->dodgeCooldown = 1.05f;
-        combat->invulnerability = 0.32f;
+        combat->dodgeTime = clampf(0.16f + agility * 0.012f,
+                                   0.16f, 0.34f);
+        combat->dodgeCooldown = clampf(1.25f - agility * 0.035f,
+                                       0.65f, 1.25f);
+        combat->invulnerability = combat->dodgeTime + 0.10f;
     }
     combat->dodgeWasHeld = dodgeHeld;
 
