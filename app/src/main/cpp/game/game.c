@@ -20,6 +20,9 @@
 static float clampFloat(float value, float minValue, float maxValue);
 static void generateDungeon(Game *game);
 static void addWorldLandmarks(Game *game);
+static void updateFog(Game *game);
+static void drawFogOverlay(const Game *game);
+static void drawDungeonLight(const Game *game);
 
 typedef struct RenderItem {
     float sortY;
@@ -592,6 +595,60 @@ static void updateCamera(Game *game)
     game->camera.zoom = zoom;
 }
 
+static void updateFog(Game *game)
+{
+    int x;
+    int y;
+    const int playerTileX = (int)(game->playerPosition.x / (float)GAME_TILE_SIZE);
+    const int playerTileY = (int)(game->playerPosition.y / (float)GAME_TILE_SIZE);
+    const int radius = 8;
+
+    if (!game->inDungeon) return;
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+            const int dx = x - playerTileX;
+            const int dy = y - playerTileY;
+            const bool visible = dx * dx + dy * dy <= radius * radius;
+            game->fogVisible[y][x] = visible ? 1u : 0u;
+            if (visible) game->fogExplored[y][x] = 1u;
+        }
+    }
+}
+
+static void drawFogOverlay(const Game *game)
+{
+    int x;
+    int y;
+
+    if (!game->inDungeon) return;
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+            if (game->fogVisible[y][x] != 0u) continue;
+
+            DrawRectangle(x * GAME_TILE_SIZE, y * GAME_TILE_SIZE,
+                          GAME_TILE_SIZE, GAME_TILE_SIZE,
+                          game->fogExplored[y][x] != 0u ?
+                              (Color){0, 0, 0, 205} :
+                              (Color){0, 0, 0, 255});
+        }
+    }
+}
+
+static void drawDungeonLight(const Game *game)
+{
+    if (!game->inDungeon) return;
+
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawCircleGradient((int)game->playerPosition.x,
+                       (int)game->playerPosition.y,
+                       250.0f,
+                       (Color){105, 112, 93, 120},
+                       (Color){0, 0, 0, 0});
+    EndBlendMode();
+}
+
 static void drawGroundTile(int x, int y, uint8_t tile)
 {
     const int px = x * GAME_TILE_SIZE;
@@ -662,6 +719,10 @@ static void drawCampfire(const GameProp *prop, float time)
     const float y = prop->position.y;
     const float flicker = 1.0f + sinf(time * 13.0f) * 0.12f;
 
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawCircleGradient((int)x, (int)y, 135.0f,
+                       (Color){160, 92, 42, 75}, (Color){0, 0, 0, 0});
+    EndBlendMode();
     DrawEllipse((int)x, (int)(y + 8.0f), 18.0f, 7.0f, (Color){0, 0, 0, 90});
     DrawLine((int)(x - 13.0f), (int)(y + 5.0f),
              (int)(x + 13.0f), (int)(y - 4.0f), (Color){88, 52, 31, 255});
@@ -945,6 +1006,8 @@ void GameUpdate(Game *game, float deltaTime)
             distanceSquared(game->playerPosition, game->caveEntrance) <
             92.0f * 92.0f) {
             game->inDungeon = true;
+            memset(game->fogExplored, 0, sizeof(game->fogExplored));
+            memset(game->fogVisible, 0, sizeof(game->fogVisible));
             generateDungeon(game);
             game->propCount = 0;
             game->playerPosition = dungeonExit;
@@ -1037,6 +1100,7 @@ void GameUpdate(Game *game, float deltaTime)
         game->saveTimer = 0.0f;
     }
 
+    updateFog(game);
     updateCamera(game);
 }
 
@@ -1050,6 +1114,8 @@ void GameDraw(const Game *game)
     BeginMode2D(game->camera);
     drawWorld(game);
     CombatDrawWorld(&game->combat);
+    drawFogOverlay(game);
+    drawDungeonLight(game);
     EndMode2D();
 
     drawHud(game);
