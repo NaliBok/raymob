@@ -1087,7 +1087,7 @@ static void drawHud(const Game *game)
     const char *location = game->inDungeon ? "OLD CRYPT" :
         tile == TILE_MUD || tile == TILE_WATER ? "LOW MARSH" :
         tile == TILE_SNOW ? "FROSTLAND" :
-        tile == TILE_RUIN ? "OLD RUINS" :
+        tile == TILE_RUIN || tile == TILE_WALL ? "OLD RUINS" :
         tile == TILE_STONE ? "HIGHLANDS" : "WOODLAND";
     DrawRectangle(margin, margin, panelWidth, panelHeight, COLOR_UI_DARK);
     DrawRectangleLines(margin, margin, panelWidth, panelHeight, COLOR_UI_LINE);
