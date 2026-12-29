@@ -1,0 +1,575 @@
+#include "game.h"
+
+#include <math.h>
+#include <stddef.h>
+#include <string.h>
+
+#define TILE_GRASS 0
+#define TILE_PATH  1
+#define TILE_STONE 2
+
+#define PLAYER_RADIUS 11.0f
+#define PLAYER_SPEED 190.0f
+
+typedef struct RenderItem {
+    float sortY;
+    int propIndex;
+} RenderItem;
+
+static const Color COLOR_BACKGROUND = {12, 15, 13, 255};
+static const Color COLOR_GRASS_A = {42, 59, 43, 255};
+static const Color COLOR_GRASS_B = {45, 63, 45, 255};
+static const Color COLOR_GRASS_C = {39, 55, 41, 255};
+static const Color COLOR_PATH_A = {77, 68, 53, 255};
+static const Color COLOR_PATH_B = {83, 73, 56, 255};
+static const Color COLOR_STONE = {67, 68, 63, 255};
+static const Color COLOR_TREE_TRUNK = {70, 48, 32, 255};
+static const Color COLOR_TREE_DARK = {22, 38, 27, 255};
+static const Color COLOR_TREE_MID = {31, 52, 35, 255};
+static const Color COLOR_TREE_LIGHT = {43, 66, 43, 255};
+static const Color COLOR_ROCK = {91, 94, 88, 255};
+static const Color COLOR_ROCK_DARK = {54, 58, 55, 255};
+static const Color COLOR_PLAYER = {174, 178, 165, 255};
+static const Color COLOR_PLAYER_DARK = {53, 58, 55, 255};
+static const Color COLOR_PLAYER_ACCENT = {126, 53, 43, 255};
+static const Color COLOR_UI = {218, 218, 205, 255};
+static const Color COLOR_UI_DARK = {20, 23, 21, 220};
+static const Color COLOR_UI_LINE = {117, 126, 113, 190};
+
+static uint32_t randomState = 0x6D2B79F5u;
+
+static uint32_t randomNext(void)
+{
+    uint32_t x = randomState;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    randomState = x;
+    return x;
+}
+
+static int randomRange(int minValue, int maxValue)
+{
+    return minValue + (int)(randomNext() % (uint32_t)(maxValue - minValue + 1));
+}
+
+static float randomFloat(float minValue, float maxValue)
+{
+    const float t = (float)(randomNext() & 0x00FFFFFFu) / 16777215.0f;
+    return minValue + (maxValue - minValue) * t;
+}
+
+static float clampFloat(float value, float minValue, float maxValue)
+{
+    if (value < minValue) return minValue;
+    if (value > maxValue) return maxValue;
+    return value;
+}
+
+static float distanceSquared(Vector2 a, Vector2 b)
+{
+    const float dx = a.x - b.x;
+    const float dy = a.y - b.y;
+    return dx * dx + dy * dy;
+}
+
+static int pathCenterY(int tileX)
+{
+    const float wave = sinf((float)tileX * 0.17f) * 2.2f;
+    return 24 + (int)wave;
+}
+
+static void generateGround(Game *game)
+{
+    int x;
+    int y;
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+            game->tiles[y][x] = TILE_GRASS;
+
+            if (x == 0 || y == 0 ||
+                x == GAME_MAP_WIDTH - 1 ||
+                y == GAME_MAP_HEIGHT - 1) {
+                game->tiles[y][x] = TILE_STONE;
+            }
+        }
+    }
+
+    for (x = 1; x < GAME_MAP_WIDTH - 1; ++x) {
+        const int centerY = pathCenterY(x);
+        for (y = centerY - 1; y <= centerY + 1; ++y) {
+            if (y > 0 && y < GAME_MAP_HEIGHT - 1) {
+                game->tiles[y][x] = TILE_PATH;
+            }
+        }
+    }
+
+    /* A small open clearing around the initial spawn point. */
+    for (y = 17; y <= 30; ++y) {
+        for (x = 17; x <= 31; ++x) {
+            const float dx = (float)x - 24.0f;
+            const float dy = (float)y - 24.0f;
+            if (dx * dx + dy * dy < 52.0f) {
+                game->tiles[y][x] = TILE_GRASS;
+            }
+        }
+    }
+
+    /* Old stone paving at the edge of the clearing. */
+    for (x = 28; x <= 31; ++x) {
+        game->tiles[19][x] = TILE_STONE;
+        game->tiles[20][x] = TILE_STONE;
+    }
+}
+
+static bool propPositionAllowed(const Game *game, Vector2 position)
+{
+    const float tile = (float)GAME_TILE_SIZE;
+    const float centerX = 24.0f * tile + tile * 0.5f;
+    const float centerY = 24.0f * tile + tile * 0.5f;
+    const float dx = position.x - centerX;
+    const float dy = position.y - centerY;
+
+    if (dx * dx + dy * dy < 235.0f * 235.0f) return false;
+
+    {
+        const int tileX = (int)(position.x / tile);
+        const int tileY = (int)(position.y / tile);
+        if (tileX < 1 || tileY < 1 ||
+            tileX >= GAME_MAP_WIDTH - 1 ||
+            tileY >= GAME_MAP_HEIGHT - 1) return false;
+
+        if (game->tiles[tileY][tileX] == TILE_PATH ||
+            game->tiles[tileY][tileX] == TILE_STONE) return false;
+    }
+
+    return true;
+}
+
+static void addProp(Game *game, GamePropType type, Vector2 position)
+{
+    GameProp *prop;
+
+    if (game->propCount >= GAME_MAX_PROPS) return;
+    if (!propPositionAllowed(game, position)) return;
+
+    prop = &game->props[game->propCount++];
+    prop->position = position;
+    prop->type = type;
+    prop->radius = type == GAME_PROP_TREE ? 13.0f :
+                   type == GAME_PROP_ROCK ? 15.0f : 8.0f;
+}
+
+static void generateProps(Game *game)
+{
+    int attempt;
+
+    game->propCount = 0;
+    randomState = 0x91E10DA5u;
+
+    for (attempt = 0; attempt < 420 && game->propCount < 78; ++attempt) {
+        const int tileX = randomRange(2, GAME_MAP_WIDTH - 3);
+        const int tileY = randomRange(2, GAME_MAP_HEIGHT - 3);
+        const int roll = randomRange(0, 99);
+        const Vector2 position = {
+            (float)tileX * GAME_TILE_SIZE + randomFloat(12.0f, 36.0f),
+            (float)tileY * GAME_TILE_SIZE + randomFloat(12.0f, 36.0f)
+        };
+
+        if (roll < 72) addProp(game, GAME_PROP_TREE, position);
+        else if (roll < 94) addProp(game, GAME_PROP_ROCK, position);
+        else addProp(game, GAME_PROP_STUMP, position);
+    }
+}
+
+static bool collidesWithProps(const Game *game, Vector2 position)
+{
+    int i;
+
+    for (i = 0; i < game->propCount; ++i) {
+        const GameProp *prop = &game->props[i];
+        const float radius = PLAYER_RADIUS + prop->radius;
+        if (distanceSquared(position, prop->position) < radius * radius) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool collidesAt(const Game *game, Vector2 position)
+{
+    const float worldWidth = (float)(GAME_MAP_WIDTH * GAME_TILE_SIZE);
+    const float worldHeight = (float)(GAME_MAP_HEIGHT * GAME_TILE_SIZE);
+
+    if (position.x < PLAYER_RADIUS ||
+        position.y < PLAYER_RADIUS ||
+        position.x > worldWidth - PLAYER_RADIUS ||
+        position.y > worldHeight - PLAYER_RADIUS) {
+        return true;
+    }
+
+    return collidesWithProps(game, position);
+}
+
+static Vector2 readMovement(Game *game)
+{
+    Vector2 movement = {0.0f, 0.0f};
+    const int screenWidth = GetScreenWidth();
+    const int screenHeight = GetScreenHeight();
+    int touchCount;
+    int i;
+
+    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) movement.x -= 1.0f;
+    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) movement.x += 1.0f;
+    if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) movement.y -= 1.0f;
+    if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) movement.y += 1.0f;
+
+    game->joystickRadius = clampFloat((float)screenWidth * 0.075f, 48.0f, 78.0f);
+    game->joystickOrigin.x = clampFloat((float)screenWidth * 0.14f, 82.0f, 150.0f);
+    game->joystickOrigin.y = (float)screenHeight - clampFloat((float)screenHeight * 0.17f, 82.0f, 145.0f);
+    game->joystickActive = false;
+    game->joystickVector = (Vector2){0.0f, 0.0f};
+
+    touchCount = GetTouchPointCount();
+    for (i = 0; i < touchCount; ++i) {
+        const Vector2 touch = GetTouchPosition(i);
+        if (touch.x < (float)screenWidth * 0.52f &&
+            touch.y > (float)screenHeight * 0.38f) {
+            Vector2 delta = {
+                touch.x - game->joystickOrigin.x,
+                touch.y - game->joystickOrigin.y
+            };
+            const float length = sqrtf(delta.x * delta.x + delta.y * delta.y);
+            if (length > 5.0f) {
+                const float scale = length > game->joystickRadius ?
+                    game->joystickRadius / length : 1.0f;
+                game->joystickVector.x = delta.x * scale / game->joystickRadius;
+                game->joystickVector.y = delta.y * scale / game->joystickRadius;
+                game->joystickActive = true;
+                movement = game->joystickVector;
+                break;
+            }
+        }
+    }
+
+    /* Mouse drag makes the same control usable in desktop builds. */
+    if (!game->joystickActive && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        const Vector2 mouse = GetMousePosition();
+        if (mouse.x < (float)screenWidth * 0.52f &&
+            mouse.y > (float)screenHeight * 0.38f) {
+            Vector2 delta = {
+                mouse.x - game->joystickOrigin.x,
+                mouse.y - game->joystickOrigin.y
+            };
+            const float length = sqrtf(delta.x * delta.x + delta.y * delta.y);
+            if (length > 5.0f) {
+                const float scale = length > game->joystickRadius ?
+                    game->joystickRadius / length : 1.0f;
+                game->joystickVector.x = delta.x * scale / game->joystickRadius;
+                game->joystickVector.y = delta.y * scale / game->joystickRadius;
+                game->joystickActive = true;
+                movement = game->joystickVector;
+            }
+        }
+    }
+
+    {
+        const float length = sqrtf(movement.x * movement.x + movement.y * movement.y);
+        if (length > 1.0f) {
+            movement.x /= length;
+            movement.y /= length;
+        }
+    }
+
+    return movement;
+}
+
+static void updateCamera(Game *game)
+{
+    const int width = GetScreenWidth();
+    const int height = GetScreenHeight();
+    float zoomX = (float)width / 960.0f;
+    float zoomY = (float)height / 540.0f;
+    float zoom = zoomX < zoomY ? zoomX : zoomY;
+
+    zoom = clampFloat(zoom, 0.72f, 1.45f);
+
+    game->camera.target = game->playerPosition;
+    game->camera.offset = (Vector2){(float)width * 0.5f, (float)height * 0.5f};
+    game->camera.rotation = 0.0f;
+    game->camera.zoom = zoom;
+}
+
+static void drawGroundTile(int x, int y, uint8_t tile)
+{
+    const int px = x * GAME_TILE_SIZE;
+    const int py = y * GAME_TILE_SIZE;
+    const unsigned int variation = (unsigned int)(x * 92837111u + y * 689287499u);
+    Color color;
+
+    if (tile == TILE_PATH) {
+        color = (variation & 1u) ? COLOR_PATH_A : COLOR_PATH_B;
+    } else if (tile == TILE_STONE) {
+        color = COLOR_STONE;
+    } else {
+        const unsigned int v = variation % 3u;
+        color = v == 0u ? COLOR_GRASS_A :
+                v == 1u ? COLOR_GRASS_B : COLOR_GRASS_C;
+    }
+
+    DrawRectangle(px, py, GAME_TILE_SIZE + 1, GAME_TILE_SIZE + 1, color);
+
+    if (tile == TILE_GRASS && variation % 7u == 0u) {
+        DrawLine(px + 12, py + 30, px + 16, py + 24, (Color){55, 76, 51, 255});
+        DrawLine(px + 16, py + 24, px + 19, py + 31, (Color){55, 76, 51, 255});
+    }
+
+    if (tile == TILE_PATH && variation % 4u == 0u) {
+        DrawCircle(px + 13 + (int)(variation % 20u), py + 18, 2.0f,
+                   (Color){58, 52, 42, 255});
+    }
+}
+
+static void drawTree(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+
+    DrawEllipse((int)x, (int)(y + 10.0f), 18.0f, 8.0f, (Color){0, 0, 0, 65});
+    DrawRectangle((int)(x - 5.0f), (int)(y - 12.0f), 10, 30, COLOR_TREE_TRUNK);
+    DrawRectangle((int)(x - 2.0f), (int)(y - 8.0f), 3, 24, (Color){91, 61, 38, 255});
+
+    DrawCircle((int)x, (int)(y - 28.0f), 24.0f, COLOR_TREE_DARK);
+    DrawCircle((int)(x - 10.0f), (int)(y - 32.0f), 16.0f, COLOR_TREE_MID);
+    DrawCircle((int)(x + 10.0f), (int)(y - 34.0f), 15.0f, COLOR_TREE_MID);
+    DrawCircle((int)(x - 2.0f), (int)(y - 42.0f), 13.0f, COLOR_TREE_LIGHT);
+}
+
+static void drawRock(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+
+    DrawEllipse((int)x, (int)(y + 7.0f), 18.0f, 7.0f, (Color){0, 0, 0, 65});
+    DrawCircle((int)x, (int)y, 15.0f, COLOR_ROCK_DARK);
+    DrawCircle((int)(x - 3.0f), (int)(y - 3.0f), 11.0f, COLOR_ROCK);
+    DrawCircle((int)(x + 5.0f), (int)(y + 2.0f), 6.0f, (Color){106, 108, 99, 255});
+}
+
+static void drawStump(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+
+    DrawEllipse((int)x, (int)(y + 7.0f), 13.0f, 6.0f, (Color){0, 0, 0, 65});
+    DrawRectangle((int)(x - 7.0f), (int)(y - 5.0f), 14, 12, COLOR_TREE_TRUNK);
+    DrawEllipse((int)x, (int)(y - 5.0f), 8.0f, 4.0f, (Color){132, 99, 63, 255});
+}
+
+static void drawPlayer(const Game *game)
+{
+    const float x = game->playerPosition.x;
+    const float y = game->playerPosition.y;
+
+    DrawEllipse((int)x, (int)(y + 8.0f), 13.0f, 6.0f, (Color){0, 0, 0, 85});
+    DrawCircle((int)x, (int)(y - 2.0f), 11.0f, COLOR_PLAYER_DARK);
+    DrawCircle((int)x, (int)(y - 4.0f), 8.0f, COLOR_PLAYER);
+    DrawRectangle((int)(x - 7.0f), (int)(y + 1.0f), 14, 9, COLOR_PLAYER_DARK);
+    DrawRectangle((int)(x - 5.0f), (int)(y + 2.0f), 10, 6, COLOR_PLAYER);
+    DrawRectangle((int)(x - 2.0f), (int)(y + 3.0f), 4, 4, COLOR_PLAYER_ACCENT);
+}
+
+static void sortRenderItems(RenderItem *items, int count)
+{
+    int i;
+
+    for (i = 1; i < count; ++i) {
+        const RenderItem value = items[i];
+        int j = i - 1;
+
+        while (j >= 0 && items[j].sortY > value.sortY) {
+            items[j + 1] = items[j];
+            --j;
+        }
+        items[j + 1] = value;
+    }
+}
+
+static void drawWorld(const Game *game)
+{
+    const float zoom = game->camera.zoom;
+    const float halfWidth = (float)GetScreenWidth() / (2.0f * zoom);
+    const float halfHeight = (float)GetScreenHeight() / (2.0f * zoom);
+    int minX = (int)((game->playerPosition.x - halfWidth) / GAME_TILE_SIZE) - 1;
+    int maxX = (int)((game->playerPosition.x + halfWidth) / GAME_TILE_SIZE) + 1;
+    int minY = (int)((game->playerPosition.y - halfHeight) / GAME_TILE_SIZE) - 1;
+    int maxY = (int)((game->playerPosition.y + halfHeight) / GAME_TILE_SIZE) + 1;
+    RenderItem items[GAME_MAX_PROPS + 1];
+    int itemCount = 0;
+    int x;
+    int y;
+    int i;
+
+    if (minX < 0) minX = 0;
+    if (minY < 0) minY = 0;
+    if (maxX >= GAME_MAP_WIDTH) maxX = GAME_MAP_WIDTH - 1;
+    if (maxY >= GAME_MAP_HEIGHT) maxY = GAME_MAP_HEIGHT - 1;
+
+    for (y = minY; y <= maxY; ++y) {
+        for (x = minX; x <= maxX; ++x) {
+            drawGroundTile(x, y, game->tiles[y][x]);
+        }
+    }
+
+    for (i = 0; i < game->propCount; ++i) {
+        const GameProp *prop = &game->props[i];
+        if (prop->position.x < game->playerPosition.x - halfWidth - 64.0f ||
+            prop->position.x > game->playerPosition.x + halfWidth + 64.0f ||
+            prop->position.y < game->playerPosition.y - halfHeight - 64.0f ||
+            prop->position.y > game->playerPosition.y + halfHeight + 64.0f) {
+            continue;
+        }
+
+        items[itemCount].sortY = prop->position.y + 12.0f;
+        items[itemCount].propIndex = i;
+        ++itemCount;
+    }
+
+    items[itemCount].sortY = game->playerPosition.y + 8.0f;
+    items[itemCount].propIndex = -1;
+    ++itemCount;
+
+    sortRenderItems(items, itemCount);
+
+    for (i = 0; i < itemCount; ++i) {
+        if (items[i].propIndex < 0) {
+            drawPlayer(game);
+        } else {
+            const GameProp *prop = &game->props[items[i].propIndex];
+            if (prop->type == GAME_PROP_TREE) drawTree(prop);
+            else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
+            else drawStump(prop);
+        }
+    }
+}
+
+static void drawJoystick(const Game *game)
+{
+    Vector2 knob = game->joystickOrigin;
+
+    if (game->joystickActive) {
+        knob.x += game->joystickVector.x * game->joystickRadius;
+        knob.y += game->joystickVector.y * game->joystickRadius;
+    }
+
+    DrawCircleV(game->joystickOrigin, game->joystickRadius,
+                (Color){16, 20, 17, 125});
+    DrawCircleLines((int)game->joystickOrigin.x, (int)game->joystickOrigin.y,
+                    game->joystickRadius, COLOR_UI_LINE);
+    DrawCircleV(knob, game->joystickRadius * 0.38f,
+                game->joystickActive ? (Color){192, 194, 179, 185} :
+                                       (Color){139, 146, 132, 115});
+    DrawCircleLines((int)knob.x, (int)knob.y,
+                    game->joystickRadius * 0.38f, COLOR_UI);
+}
+
+static void drawHud(const Game *game)
+{
+    const int width = GetScreenWidth();
+    const float scale = clampFloat((float)width / 900.0f, 0.8f, 1.35f);
+    const int margin = (int)(14.0f * scale);
+    const int panelWidth = (int)(150.0f * scale);
+    const int panelHeight = (int)(42.0f * scale);
+    const int x = margin;
+    const int y = margin;
+
+    DrawRectangle(x, y, panelWidth, panelHeight, COLOR_UI_DARK);
+    DrawRectangleLines(x, y, panelWidth, panelHeight, COLOR_UI_LINE);
+    DrawText("HP", x + (int)(10.0f * scale), y + (int)(8.0f * scale),
+             (int)(16.0f * scale), COLOR_UI);
+    DrawRectangle(x + (int)(43.0f * scale), y + (int)(13.0f * scale),
+                  (int)(94.0f * scale), (int)(12.0f * scale),
+                  (Color){65, 37, 34, 255});
+    DrawRectangle(x + (int)(43.0f * scale), y + (int)(13.0f * scale),
+                  (int)(94.0f * scale), (int)(12.0f * scale),
+                  (Color){145, 66, 53, 255});
+
+    DrawText("WASD", width - (int)(72.0f * scale), margin,
+             (int)(12.0f * scale), (Color){184, 188, 174, 180});
+}
+
+void GameInit(Game *game)
+{
+    if (game == NULL) return;
+
+    memset(game, 0, sizeof(*game));
+    generateGround(game);
+    generateProps(game);
+
+    game->playerPosition = (Vector2){
+        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
+        24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f
+    };
+
+    game->camera.target = game->playerPosition;
+    game->camera.offset = (Vector2){(float)GetScreenWidth() * 0.5f,
+                                    (float)GetScreenHeight() * 0.5f};
+    game->camera.rotation = 0.0f;
+    game->camera.zoom = 1.0f;
+    updateCamera(game);
+}
+
+void GameUpdate(Game *game, float deltaTime)
+{
+    Vector2 movement;
+    Vector2 nextPosition;
+    float step;
+
+    if (game == NULL) return;
+
+    deltaTime = clampFloat(deltaTime, 0.0f, 0.05f);
+    game->worldTime += deltaTime;
+
+    movement = readMovement(game);
+    game->playerVelocity.x = movement.x * PLAYER_SPEED;
+    game->playerVelocity.y = movement.y * PLAYER_SPEED;
+    step = PLAYER_SPEED * deltaTime;
+
+    nextPosition = game->playerPosition;
+    nextPosition.x += movement.x * step;
+    if (!collidesAt(game, nextPosition)) {
+        game->playerPosition.x = nextPosition.x;
+    }
+
+    nextPosition = game->playerPosition;
+    nextPosition.y += movement.y * step;
+    if (!collidesAt(game, nextPosition)) {
+        game->playerPosition.y = nextPosition.y;
+    }
+
+    updateCamera(game);
+}
+
+void GameDraw(const Game *game)
+{
+    if (game == NULL) return;
+
+    BeginDrawing();
+    ClearBackground(COLOR_BACKGROUND);
+
+    BeginMode2D(game->camera);
+    drawWorld(game);
+    EndMode2D();
+
+    drawHud(game);
+    drawJoystick(game);
+
+    EndDrawing();
+}
+
+void GameShutdown(Game *game)
+{
+    (void)game;
+}
