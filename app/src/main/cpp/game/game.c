@@ -562,7 +562,7 @@ static void drawWorld(const Game *game)
             const GameProp *prop = &game->props[items[i].propIndex];
             if (prop->type == GAME_PROP_TREE) drawTree(prop);
             else if (prop->type == GAME_PROP_ROCK) drawRock(prop);
-            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);\n            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);
+            else if (prop->type == GAME_PROP_CAMPFIRE) drawCampfire(prop, game->worldTime);
             else drawStump(prop);
         }
     }
