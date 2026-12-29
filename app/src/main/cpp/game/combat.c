@@ -269,6 +269,14 @@ void CombatInit(CombatState *combat, Vector2 spawn)
     spawnEnemyGroup(combat, spawn, false);
 }
 
+static int combatChunkForPosition(float worldPosition)
+{
+    const int tile = (int)floorf(worldPosition / 48.0f);
+    int chunk = tile / 48;
+    if (tile < 0 && tile % 48 != 0) --chunk;
+    return chunk;
+}
+
 void CombatSpawnChunkEncounter(CombatState *combat, Vector2 playerPosition,
                                Vector2 spawn, int biome, uint32_t seed)
 {
@@ -279,23 +287,26 @@ void CombatSpawnChunkEncounter(CombatState *combat, Vector2 playerPosition,
     int living = 0;
     int i;
     const int count = 3 + (int)(seed % 3u);
+    const int playerChunkX = combatChunkForPosition(playerPosition.x);
+    const int playerChunkY = combatChunkForPosition(playerPosition.y);
 
     if (combat == NULL) return;
     for (i = 0; i < combat->enemyCount; ++i) {
         GameEnemy *enemy = &combat->enemies[i];
-        if (enemy->alive &&
-            distanceSquared(enemy->position, playerPosition) > 3200.0f * 3200.0f) {
-            enemy->alive = false;
-        }
+        int dx = combatChunkForPosition(enemy->position.x) - playerChunkX;
+        int dy = combatChunkForPosition(enemy->position.y) - playerChunkY;
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        if (enemy->alive && (dx > 1 || dy > 1)) enemy->alive = false;
         if (enemy->alive) ++living;
     }
     for (i = 0; i < GAME_MAX_LOOT; ++i) {
         GameLoot *loot = &combat->loot[i];
-        if (loot->active &&
-            distanceSquared(loot->position, playerPosition) >
-            3200.0f * 3200.0f) {
-            loot->active = false;
-        }
+        int dx = combatChunkForPosition(loot->position.x) - playerChunkX;
+        int dy = combatChunkForPosition(loot->position.y) - playerChunkY;
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        if (loot->active && (dx > 1 || dy > 1)) loot->active = false;
     }
     if (living > 0) return;
 
