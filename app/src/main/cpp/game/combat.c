@@ -449,7 +449,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                         const Vector2 direction = {cosf(angle), sinf(angle)};
                         spawnProjectile(combat, enemy->position, direction,
                                         215.0f, enemy->attackDamage,
-                                        1.8f, true);
+                                        1.8f, true, 0.0f);
                     }
                     enemy->attackCooldown = 2.35f;
                 }
@@ -475,7 +475,7 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                 const Vector2 direction = normalize(delta);
                 spawnProjectile(combat, enemy->position, direction,
                                 ENEMY_PROJECTILE_SPEED,
-                                enemy->attackDamage, 1.7f, true);
+                                enemy->attackDamage, 1.7f, true, 0.0f);
                 enemy->attackCooldown = 1.65f;
             }
         } else if (distance > enemy->attackRange) {
