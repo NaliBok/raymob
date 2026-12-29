@@ -151,17 +151,29 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center,
         };
         enemy->velocity = (Vector2){0.0f, 0.0f};
         enemy->type = !dungeonEncounter ? ENEMY_GOBLIN :
-                      (i < 5 ? ENEMY_SKELETON : ENEMY_BRUTE);
+                      i < 4 ? ENEMY_SKELETON :
+                      i < 6 ? ENEMY_BRUTE : ENEMY_BOSS;
+        if (enemy->type == ENEMY_BOSS) {
+            enemy->position = (Vector2){
+                40.0f * 48.0f, 33.0f * 48.0f
+            };
+        }
         enemy->hp = enemy->type == ENEMY_GOBLIN ? 42.0f :
-                    enemy->type == ENEMY_SKELETON ? 34.0f : 88.0f;
+                    enemy->type == ENEMY_SKELETON ? 34.0f :
+                    enemy->type == ENEMY_BRUTE ? 88.0f : 320.0f;
         enemy->maxHp = enemy->hp;
-        enemy->attackCooldown = 0.6f + (float)i * 0.17f;
+        enemy->attackCooldown = enemy->type == ENEMY_BOSS ? 2.0f :
+                                0.6f + (float)i * 0.17f;
         enemy->hitFlash = 0.0f;
-        enemy->radius = enemy->type == ENEMY_BRUTE ? 16.0f : 12.0f;
-        enemy->attackRange = enemy->type == ENEMY_SKELETON ? 230.0f : 31.0f;
-        enemy->moveSpeed = enemy->type == ENEMY_BRUTE ? 43.0f :
+        enemy->radius = enemy->type == ENEMY_BOSS ? 22.0f :
+                        enemy->type == ENEMY_BRUTE ? 16.0f : 12.0f;
+        enemy->attackRange = enemy->type == ENEMY_SKELETON ? 230.0f :
+                             enemy->type == ENEMY_BOSS ? 125.0f : 31.0f;
+        enemy->moveSpeed = enemy->type == ENEMY_BOSS ? 54.0f :
+                           enemy->type == ENEMY_BRUTE ? 43.0f :
                            enemy->type == ENEMY_SKELETON ? 48.0f : ENEMY_SPEED;
-        enemy->attackDamage = enemy->type == ENEMY_BRUTE ? 16.0f :
+        enemy->attackDamage = enemy->type == ENEMY_BOSS ? 18.0f :
+                              enemy->type == ENEMY_BRUTE ? 16.0f :
                               enemy->type == ENEMY_SKELETON ? 7.0f : 9.0f;
         enemy->alive = true;
     }
@@ -399,7 +411,29 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                           playerPosition.y - enemy->position.y};
         distance = sqrtf(lengthSquared(delta));
 
-        if (enemy->type == ENEMY_SKELETON) {
+        if (enemy->type == ENEMY_BOSS) {
+            if (distance > enemy->attackRange) {
+                const Vector2 direction = normalize(delta);
+                enemy->velocity = (Vector2){direction.x * enemy->moveSpeed,
+                                            direction.y * enemy->moveSpeed};
+                enemy->position.x += enemy->velocity.x * deltaTime;
+                enemy->position.y += enemy->velocity.y * deltaTime;
+            } else {
+                enemy->velocity = (Vector2){0.0f, 0.0f};
+                if (enemy->attackCooldown <= 0.0f) {
+                    const float baseAngle = atan2f(delta.y, delta.x);
+                    int shot;
+                    for (shot = -2; shot <= 2; ++shot) {
+                        const float angle = baseAngle + (float)shot * 0.22f;
+                        const Vector2 direction = {cosf(angle), sinf(angle)};
+                        spawnProjectile(combat, enemy->position, direction,
+                                        215.0f, enemy->attackDamage,
+                                        1.8f, true);
+                    }
+                    enemy->attackCooldown = 2.35f;
+                }
+            }
+        } else if (enemy->type == ENEMY_SKELETON) {
             if (distance > enemy->attackRange + 35.0f) {
                 const Vector2 direction = normalize(delta);
                 enemy->velocity = (Vector2){direction.x * enemy->moveSpeed,
@@ -482,6 +516,7 @@ void CombatDrawWorld(const CombatState *combat)
         const Color body = enemy->hitFlash > 0.0f ?
             (Color){222, 190, 151, 255} :
             enemy->type == ENEMY_SKELETON ? (Color){170, 170, 155, 255} :
+            enemy->type == ENEMY_BOSS ? (Color){128, 57, 48, 255} :
             enemy->type == ENEMY_BRUTE ? (Color){111, 69, 57, 255} :
                                          (Color){103, 119, 77, 255};
         if (!enemy->alive) continue;
@@ -492,6 +527,18 @@ void CombatDrawWorld(const CombatState *combat)
                    enemy->radius, (Color){45, 50, 37, 255});
         DrawCircle((int)enemy->position.x, (int)(enemy->position.y - 5.0f),
                    enemy->radius - 3.0f, body);
+        if (enemy->type == ENEMY_BOSS) {
+            DrawTriangle(
+                (Vector2){enemy->position.x - 17.0f, enemy->position.y - 18.0f},
+                (Vector2){enemy->position.x - 12.0f, enemy->position.y - 34.0f},
+                (Vector2){enemy->position.x - 4.0f, enemy->position.y - 18.0f},
+                (Color){75, 43, 36, 255});
+            DrawTriangle(
+                (Vector2){enemy->position.x + 17.0f, enemy->position.y - 18.0f},
+                (Vector2){enemy->position.x + 12.0f, enemy->position.y - 34.0f},
+                (Vector2){enemy->position.x + 4.0f, enemy->position.y - 18.0f},
+                (Color){75, 43, 36, 255});
+        }
         DrawRectangle((int)(enemy->position.x - 7.0f),
                       (int)(enemy->position.y + 1.0f), 14, 8,
                       (Color){62, 72, 48, 255});
@@ -503,12 +550,13 @@ void CombatDrawWorld(const CombatState *combat)
                    (Color){205, 190, 142, 255});
 
         if (enemy->hp < enemy->maxHp) {
-            DrawRectangle((int)(enemy->position.x - 15.0f),
-                          (int)(enemy->position.y - enemy->radius - 9.0f), 30, 4,
+            const int barWidth = enemy->type == ENEMY_BOSS ? 48 : 30;
+            DrawRectangle((int)(enemy->position.x - (float)barWidth * 0.5f),
+                          (int)(enemy->position.y - enemy->radius - 9.0f), barWidth, 4,
                           (Color){40, 35, 31, 230});
-            DrawRectangle((int)(enemy->position.x - 15.0f),
+            DrawRectangle((int)(enemy->position.x - (float)barWidth * 0.5f),
                           (int)(enemy->position.y - enemy->radius - 9.0f),
-                          (int)(30.0f * enemy->hp / enemy->maxHp), 4,
+                          (int)((float)barWidth * enemy->hp / enemy->maxHp), 4,
                           (Color){151, 69, 53, 255});
         }
     }
