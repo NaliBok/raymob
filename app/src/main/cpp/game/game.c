@@ -28,7 +28,8 @@ static void addWorldLandmarks(Game *game);
 static void addProp(Game *game, GamePropType type, Vector2 position);
 static void updateFog(Game *game);
 static void drawFogOverlay(const Game *game);
-static void drawDungeonLight(const Game *game);
+static void ensureLightingTarget(Game *game);
+static void drawDungeonLighting(const Game *game);
 
 typedef struct RenderItem {
     float sortY;
@@ -762,16 +763,121 @@ static void drawFogOverlay(const Game *game)
     }
 }
 
-static void drawDungeonLight(const Game *game)
+static void ensureLightingTarget(Game *game)
 {
-    if (!game->inDungeon) return;
+    int width;
+    int height;
 
+    if (game == NULL) return;
+
+    width = GetScreenWidth();
+    height = GetScreenHeight();
+    if (width < 2) width = 2;
+    if (height < 2) height = 2;
+
+    width = (width + 1) / 2;
+    height = (height + 1) / 2;
+
+    if (game->lightingReady && game->lightingWidth == width &&
+        game->lightingHeight == height &&
+        IsRenderTextureValid(game->lightingTarget)) {
+        return;
+    }
+
+    if (game->lightingReady && IsRenderTextureValid(game->lightingTarget)) {
+        UnloadRenderTexture(game->lightingTarget);
+    }
+
+    game->lightingTarget = LoadRenderTexture(width, height);
+    game->lightingReady = IsRenderTextureValid(game->lightingTarget);
+    game->lightingWidth = game->lightingReady ? width : 0;
+    game->lightingHeight = game->lightingReady ? height : 0;
+
+    if (game->lightingReady) {
+        SetTextureFilter(game->lightingTarget.texture, TEXTURE_FILTER_BILINEAR);
+    }
+}
+
+static void drawDungeonLighting(const Game *game)
+{
+    Camera2D lightCamera;
+    Rectangle source;
+    Rectangle destination;
+    int i;
+
+    if (game == NULL || !game->inDungeon || !game->lightingReady ||
+        !IsRenderTextureValid(game->lightingTarget)) {
+        return;
+    }
+
+    BeginTextureMode(game->lightingTarget);
+    ClearBackground((Color){48, 52, 46, 255});
+
+    lightCamera = game->camera;
+    lightCamera.offset.x *= 0.5f;
+    lightCamera.offset.y *= 0.5f;
+    lightCamera.zoom *= 0.5f;
+
+    BeginMode2D(lightCamera);
     BeginBlendMode(BLEND_ADDITIVE);
+
     DrawCircleGradient((int)game->playerPosition.x,
                        (int)game->playerPosition.y,
-                       250.0f,
-                       (Color){105, 112, 93, 120},
+                       270.0f,
+                       (Color){194, 190, 160, 255},
                        (Color){0, 0, 0, 0});
+
+    for (i = 0; i < game->propCount; ++i) {
+        const GameProp *prop = &game->props[i];
+        if (prop->type != GAME_PROP_CAMPFIRE) continue;
+
+        DrawCircleGradient((int)prop->position.x,
+                           (int)prop->position.y,
+                           185.0f,
+                           (Color){160, 116, 72, 210},
+                           (Color){0, 0, 0, 0});
+    }
+
+    for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
+        const GameProjectile *projectile = &game->combat.projectiles[i];
+        if (!projectile->active) continue;
+
+        DrawCircleGradient((int)projectile->position.x,
+                           (int)projectile->position.y,
+                           projectile->hostile ? 78.0f : 96.0f,
+                           projectile->hostile ?
+                               (Color){148, 48, 38, 190} :
+                               (Color){90, 142, 164, 190},
+                           (Color){0, 0, 0, 0});
+    }
+
+    if (game->dungeonPuzzle.solved) {
+        const Vector2 receiver = {
+            29.5f * GAME_TILE_SIZE, 14.5f * GAME_TILE_SIZE
+        };
+        DrawCircleGradient((int)receiver.x, (int)receiver.y, 135.0f,
+                           (Color){145, 172, 112, 205},
+                           (Color){0, 0, 0, 0});
+    }
+
+    EndBlendMode();
+    EndMode2D();
+    EndTextureMode();
+
+    source = (Rectangle){
+        0.0f, 0.0f,
+        (float)game->lightingWidth,
+        -(float)game->lightingHeight
+    };
+    destination = (Rectangle){
+        0.0f, 0.0f,
+        (float)GetScreenWidth(),
+        (float)GetScreenHeight()
+    };
+
+    BeginBlendMode(BLEND_MULTIPLIED);
+    DrawTexturePro(game->lightingTarget.texture, source, destination,
+                   (Vector2){0.0f, 0.0f}, 0.0f, WHITE);
     EndBlendMode();
 }
 
@@ -1177,6 +1283,7 @@ void GameInit(Game *game)
     });
     loadGame(game);
     updateCamera(game);
+    ensureLightingTarget(game);
 }
 
 void GameUpdate(Game *game, float deltaTime)
@@ -1191,6 +1298,7 @@ void GameUpdate(Game *game, float deltaTime)
     if (game == NULL) return;
 
     deltaTime = clampFloat(deltaTime, 0.0f, 0.05f);
+    ensureLightingTarget(game);
     game->worldTime += deltaTime;
     game->saveTimer += deltaTime;
 
@@ -1472,7 +1580,11 @@ void GameDraw(const Game *game)
     BeginMode2D(game->camera);
     drawWorld(game);
     CombatDrawWorld(&game->combat);
-    drawDungeonLight(game);
+    EndMode2D();
+
+    drawDungeonLighting(game);
+
+    BeginMode2D(game->camera);
     drawFogOverlay(game);
     EndMode2D();
 
@@ -1508,5 +1620,13 @@ void GameDraw(const Game *game)
 
 void GameShutdown(Game *game)
 {
+    if (game == NULL) return;
+
     saveGame(game);
+    if (game->lightingReady && IsRenderTextureValid(game->lightingTarget)) {
+        UnloadRenderTexture(game->lightingTarget);
+    }
+    game->lightingReady = false;
+    game->lightingWidth = 0;
+    game->lightingHeight = 0;
 }
