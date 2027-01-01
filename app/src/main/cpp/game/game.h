@@ -67,6 +67,7 @@ typedef struct Game {
     int lightingWidth;
     int lightingHeight;
     bool lightingReady;
+    bool lightingAttempted;
     CombatState combat;
     Character character;
 } Game;
