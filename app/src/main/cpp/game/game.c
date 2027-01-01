@@ -1764,10 +1764,11 @@ void GameUpdate(Game *game, float deltaTime)
         } else if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
             distanceSquared(game->playerPosition, game->dungeonLever) <
             82.0f * 82.0f) {
-            if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
-            else game->dungeonGateOpen = !game->dungeonGateOpen;
-            saveGame(game);
-            game->saveTimer = 0.0f;
+            if (game->dungeonPuzzle.solved) {
+                game->dungeonGateOpen = true;
+                saveGame(game);
+                game->saveTimer = 0.0f;
+            }
         } else if (!game->inDungeon &&
             distanceSquared(game->playerPosition, game->caveEntrance) <
             92.0f * 92.0f) {
@@ -1822,6 +1823,7 @@ void GameUpdate(Game *game, float deltaTime)
     game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
 
     if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
+        game->dungeonPuzzle.solved &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 25.0f * 25.0f) {
         game->dungeonGateOpen = true;
     }
