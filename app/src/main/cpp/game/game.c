@@ -1906,7 +1906,7 @@ static void updateNetworkPanel(Game *game)
                 if ((character >= 'a' && character <= 'z') ||
                     (character >= 'A' && character <= 'Z') ||
                     (character >= '0' && character <= '9') ||
-                    character == '.' || character == '-' || character == ':') {
+                    character == '.' || character == '-') {
                     game->networkHost[hostLength++] = (char)character;
                     game->networkHost[hostLength] = '\0';
                 }
