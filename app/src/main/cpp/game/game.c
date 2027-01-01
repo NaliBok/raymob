@@ -2439,10 +2439,14 @@ void GameUpdate(Game *game, float deltaTime)
     if (NetSessionIsReady(&game->network)) {
         int netX = movement.x > 0.35f ? 1 : movement.x < -0.35f ? -1 : 0;
         int netY = movement.y > 0.35f ? 1 : movement.y < -0.35f ? -1 : 0;
-        const float inputLookAhead = 10.0f;
+        const float inputLookAhead =
+            CharacterMoveSpeed(&game->character) * 0.065f + 2.0f;
 
-        NetSessionSetMoveSpeed(&game->network,
-                               CharacterMoveSpeed(&game->character));
+        {
+            float networkSpeed = CharacterMoveSpeed(&game->character);
+            if (CombatIsDodging(&game->combat)) networkSpeed *= 2.65f;
+            NetSessionSetMoveSpeed(&game->network, networkSpeed);
+        }
 
         /* The client checks the local terrain before asking the server to move. */
         if (netX != 0 && collidesAtRadius(game, (Vector2){
