@@ -19,12 +19,14 @@ Windows (Visual Studio Build Tools):
 ```powershell
 cmake -S app/src/main/cpp/server -B build-server
 cmake --build build-server --config Release
-.`build-server`\Release\nbapp_server.exe
+.\build-server\Release\nbapp_server.exe
 ```
 
 Default ports are TCP 27570 for the session and UDP 27571 for LAN discovery.
-Both ports can be moved by setting `--port`; discovery uses the following UDP
-port. The world seed can be fixed with `--seed`.
+`--port` changes the TCP port and uses the next UDP port for discovery. The
+current in-game client uses the defaults 27570/27571; changing the server port
+requires updating the client configuration as well. The world seed can be
+fixed with `--seed`.
 
 ```text
 nbapp_server --port 27570 --seed 2447447461
