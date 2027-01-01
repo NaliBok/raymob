@@ -564,7 +564,7 @@ static void generateCaveDungeon(Game *game)
                 x >= GAME_MAP_WIDTH - 2 || y >= GAME_MAP_HEIGHT - 2) {
                 game->tiles[y][x] = TILE_WALL;
             } else {
-                game->tiles[y][x] = randomRange(0, 99) < 46 ?
+                game->tiles[y][x] = randomRange(0, 99) < 56 ?
                                     TILE_WALL : TILE_STONE;
             }
         }
