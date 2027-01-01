@@ -2091,6 +2091,10 @@ void GameInit(Game *game)
 
     memset(game, 0, sizeof(*game));
     DungeonPuzzleInit(&game->dungeonPuzzle);
+    NetSessionInit(&game->network);
+    (void)snprintf(game->networkPlayerName,
+        sizeof(game->networkPlayerName), "Player%05d", GetRandomValue(0, 99999));
+    (void)snprintf(game->networkStatus, sizeof(game->networkStatus), "OFFLINE");
     game->userZoom = 1.0f;
     game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
     if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
@@ -2130,8 +2134,42 @@ void GameUpdate(Game *game, float deltaTime)
 
     deltaTime = clampFloat(deltaTime, 0.0f, 0.05f);
     ensureLightingTarget(game);
+    NetSessionUpdate(&game->network, deltaTime);
+    updateNetworkPanel(game);
     game->worldTime += deltaTime;
     game->saveTimer += deltaTime;
+
+    if (NetSessionIsReady(&game->network)) {
+        if (!game->networkReadyApplied) {
+            game->worldSeed = game->network.worldSeed;
+            game->playerPosition = (Vector2){
+                game->network.playerX, game->network.playerY
+            };
+            game->inDungeon = false;
+            loadOutdoorWorld(game);
+            {
+                const float hp = game->combat.playerHp;
+                const int kills = game->combat.kills;
+                const int gold = game->combat.gold;
+                CombatInit(&game->combat, (Vector2){
+                    game->playerPosition.x - 230.0f,
+                    game->playerPosition.y - 160.0f
+                });
+                game->combat.playerHp = hp;
+                game->combat.kills = kills;
+                game->combat.gold = gold;
+            }
+            game->networkReadyApplied = true;
+            game->networkAppliedTick = 0;
+            (void)snprintf(game->networkStatus, sizeof(game->networkStatus),
+                           "CONNECTED TO SHARED WORLD");
+        }
+    } else if (game->networkReadyApplied) {
+        game->networkReadyApplied = false;
+        (void)snprintf(game->networkStatus, sizeof(game->networkStatus), "%s",
+            NetSessionLastError(&game->network)[0] != '\0' ?
+            NetSessionLastError(&game->network) : "CONNECTION LOST");
+    }
 
     game->userZoom = clampFloat(game->userZoom + GetMouseWheelMove() * 0.08f,
                                 0.65f, 1.65f);
@@ -2211,7 +2249,8 @@ void GameUpdate(Game *game, float deltaTime)
         game->character.pendingHealing = 0;
     }
 
-    if (!game->character.inventoryOpen && interactPressed(game)) {
+    if (!game->character.inventoryOpen && !game->networkPanelOpen &&
+        interactPressed(game)) {
         const Vector2 dungeonExit = {
             8.0f * GAME_TILE_SIZE + 24.0f,
             11.0f * GAME_TILE_SIZE + 24.0f
@@ -2232,7 +2271,7 @@ void GameUpdate(Game *game, float deltaTime)
                 saveGame(game);
                 game->saveTimer = 0.0f;
             }
-        } else if (!game->inDungeon &&
+        } else if (!game->inDungeon && !NetSessionIsReady(&game->network) &&
             distanceSquared(game->playerPosition, game->caveEntrance) <
             92.0f * 92.0f) {
             game->inDungeon = true;
@@ -2261,6 +2300,11 @@ void GameUpdate(Game *game, float deltaTime)
                 game->combat.kills = kills;
                 game->combat.gold = gold;
             }
+        } else if (!game->inDungeon && NetSessionIsReady(&game->network) &&
+                   distanceSquared(game->playerPosition, game->caveEntrance) <
+                   92.0f * 92.0f) {
+            (void)snprintf(game->networkStatus, sizeof(game->networkStatus),
+                           "DISCONNECT BEFORE ENTERING DUNGEONS");
         } else if (game->inDungeon &&
                    distanceSquared(game->playerPosition, dungeonExit) <
                    88.0f * 88.0f) {
@@ -2288,6 +2332,11 @@ void GameUpdate(Game *game, float deltaTime)
                (Vector2){0.0f, 0.0f} : readMovement(game);
     game->playerVelocity.x = movement.x * CharacterMoveSpeed(&game->character);
     game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
+    if (NetSessionIsReady(&game->network)) {
+        const int netX = movement.x > 0.35f ? 1 : movement.x < -0.35f ? -1 : 0;
+        const int netY = movement.y > 0.35f ? 1 : movement.y < -0.35f ? -1 : 0;
+        NetSessionSetInput(&game->network, netX, netY);
+    }
 
     if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
         game->dungeonPuzzle.solved && !game->dungeonGateOpen &&
@@ -2444,6 +2493,24 @@ void GameUpdate(Game *game, float deltaTime)
         }
     }
 
+    if (NetSessionIsReady(&game->network) &&
+        game->network.worldTick > game->networkAppliedTick) {
+        int remoteCount = 0;
+        int remoteIndex;
+        const NetRemotePlayer *remotePlayers =
+            NetSessionPlayers(&game->network, &remoteCount);
+        for (remoteIndex = 0; remoteIndex < remoteCount; ++remoteIndex) {
+            if (remotePlayers[remoteIndex].id == game->network.playerId) {
+                game->playerPosition = (Vector2){
+                    remotePlayers[remoteIndex].x,
+                    remotePlayers[remoteIndex].y
+                };
+                game->networkAppliedTick = game->network.worldTick;
+                break;
+            }
+        }
+    }
+
     if (game->saveTimer >= 10.0f) {
         saveGame(game);
         game->saveTimer = 0.0f;
@@ -2501,6 +2568,7 @@ void GameDraw(const Game *game)
     drawJoystick(game);
     CombatDrawUI(&game->combat);
     CharacterDrawUI(&game->character);
+    drawNetworkPanel(game);
 
     EndDrawing();
 }
@@ -2510,6 +2578,7 @@ void GameShutdown(Game *game)
     if (game == NULL) return;
 
     saveGame(game);
+    NetSessionDisconnect(&game->network);
     if (game->lightingReady && IsRenderTextureValid(game->lightingTarget)) {
         UnloadRenderTexture(game->lightingTarget);
     }
