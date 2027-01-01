@@ -147,10 +147,14 @@ static void loadGame(Game *game)
                           data->worldSeed : 0x91E10DA5u;
         game->inDungeon = data->inDungeon != 0;
         game->dungeonGateOpen = (data->dungeonFlags & SAVE_DUNGEON_GATE_OPEN) != 0;
-        game->dungeonType =
-            ((data->dungeonFlags & SAVE_DUNGEON_TYPE_MASK) >>
-             SAVE_DUNGEON_TYPE_SHIFT) == DUNGEON_TYPE_CAVE ?
-                DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
+        {
+            const int savedType =
+                (data->dungeonFlags & SAVE_DUNGEON_TYPE_MASK) >>
+                SAVE_DUNGEON_TYPE_SHIFT;
+            game->dungeonType = savedType == DUNGEON_TYPE_CAVE ?
+                DUNGEON_TYPE_CAVE : savedType == DUNGEON_TYPE_FORTRESS ?
+                DUNGEON_TYPE_FORTRESS : DUNGEON_TYPE_CRYPT;
+        }
         game->playerPosition = (Vector2){data->playerX, data->playerY};
 
         if (game->inDungeon) {
@@ -667,12 +671,96 @@ static void generateCaveDungeon(Game *game)
             (Vector2){43.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
 }
 
+static void generateFortressDungeon(Game *game)
+{
+    int x;
+    int y;
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+            game->tiles[y][x] = TILE_WALL;
+        }
+    }
+
+    /* Main entrance, great hall, courtyard, tower and two barracks wings. */
+    carveRoom(game, 4, 6, 14, 17);
+    carveRoom(game, 18, 6, 34, 18);
+    carveRoom(game, 15, 21, 35, 39);
+    carveRoom(game, 37, 7, 44, 18);
+    carveRoom(game, 37, 23, 44, 39);
+    carveRoom(game, 4, 24, 13, 38);
+
+    /* Open passages between the fortress buildings. */
+    for (x = 14; x <= 18; ++x) game->tiles[11][x] = TILE_STONE;
+    for (y = 18; y <= 21; ++y) game->tiles[y][26] = TILE_STONE;
+    for (x = 34; x <= 37; ++x) game->tiles[12][x] = TILE_STONE;
+    for (x = 13; x <= 15; ++x) game->tiles[30][x] = TILE_STONE;
+    for (x = 35; x <= 37; ++x) game->tiles[30][x] = TILE_STONE;
+
+    /* The central keep is a small enclosed building inside the yard. */
+    for (y = 25; y <= 34; ++y) {
+        for (x = 21; x <= 29; ++x) game->tiles[y][x] = TILE_WALL;
+    }
+    carveRoom(game, 23, 27, 27, 32);
+    for (y = 33; y <= 36; ++y) game->tiles[y][25] = TILE_STONE;
+
+    /* Two side passages add short loops around the main courtyard. */
+    for (y = 25; y <= 29; ++y) game->tiles[y][16] = TILE_STONE;
+    for (y = 31; y <= 35; ++y) game->tiles[y][34] = TILE_STONE;
+
+    game->propCount = 0;
+    game->dungeonGate = (Vector2){0.0f, 0.0f};
+    game->dungeonLever = (Vector2){0.0f, 0.0f};
+    game->dungeonPlate = (Vector2){0.0f, 0.0f};
+    game->dungeonGateOpen = true;
+
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){6.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){12.5f * GAME_TILE_SIZE, 15.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){20.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){32.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){18.5f * GAME_TILE_SIZE, 22.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){32.5f * GAME_TILE_SIZE, 22.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){5.5f * GAME_TILE_SIZE, 27.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){11.5f * GAME_TILE_SIZE, 35.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){38.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){43.5f * GAME_TILE_SIZE, 16.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){38.5f * GAME_TILE_SIZE, 30.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){43.5f * GAME_TILE_SIZE, 37.5f * GAME_TILE_SIZE});
+
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){17.5f * GAME_TILE_SIZE, 25.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){33.5f * GAME_TILE_SIZE, 25.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){17.5f * GAME_TILE_SIZE, 36.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_RUIN_PILLAR,
+            (Vector2){33.5f * GAME_TILE_SIZE, 36.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_SPIKE_TRAP,
+            (Vector2){31.0f * GAME_TILE_SIZE, 16.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_SPIKE_TRAP,
+            (Vector2){30.0f * GAME_TILE_SIZE, 29.0f * GAME_TILE_SIZE});
+}
+
 static void generateDungeon(Game *game)
 {
     if (game == NULL) return;
 
     if (game->dungeonType == DUNGEON_TYPE_CAVE) {
         generateCaveDungeon(game);
+    } else if (game->dungeonType == DUNGEON_TYPE_FORTRESS) {
+        generateFortressDungeon(game);
     } else {
         generateCryptDungeon(game);
     }
@@ -1723,7 +1811,9 @@ static void drawHud(const Game *game)
     const uint8_t tile = game->inDungeon ? TILE_STONE :
                          WorldGetTile(&game->world, tileX, tileY);
     const char *location = game->inDungeon ?
-        (game->dungeonType == DUNGEON_TYPE_CAVE ? "DEEP CAVES" : "OLD CRYPT") :
+        (game->dungeonType == DUNGEON_TYPE_CAVE ? "DEEP CAVES" :
+         game->dungeonType == DUNGEON_TYPE_FORTRESS ? "OLD FORTRESS" :
+         "OLD CRYPT") :
         tile == TILE_MUD || tile == TILE_WATER ? "LOW MARSH" :
         tile == TILE_SNOW ? "FROSTLAND" :
         tile == TILE_RUIN || tile == TILE_WALL ? "OLD RUINS" :
@@ -1743,8 +1833,7 @@ void GameInit(Game *game)
     game->userZoom = 1.0f;
     game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
     if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
-    game->dungeonType = game->worldSeed % 3u == 0u ?
-                        DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
+    game->dungeonType = (DungeonType)(game->worldSeed % 3u);
 
     game->playerPosition = (Vector2){
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
@@ -1896,6 +1985,10 @@ void GameUpdate(Game *game, float deltaTime)
                 const int gold = game->combat.gold;
                 if (game->dungeonType == DUNGEON_TYPE_CAVE) {
                     CombatInitCave(&game->combat, (Vector2){
+                        25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
+                    });
+                } else if (game->dungeonType == DUNGEON_TYPE_FORTRESS) {
+                    CombatInitFortress(&game->combat, (Vector2){
                         25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
                     });
                 } else {
@@ -2130,10 +2223,12 @@ void GameDraw(const Game *game)
         DrawText("STEP ON PLATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon) {
         DrawText(game->dungeonType == DUNGEON_TYPE_CAVE ?
-                 "TAP / E: EXIT CAVE" : "TAP / E: EXIT DUNGEON",
+                 "TAP / E: EXIT CAVE" :
+                 game->dungeonType == DUNGEON_TYPE_FORTRESS ?
+                 "TAP / E: EXIT FORTRESS" : "TAP / E: EXIT DUNGEON",
                  14, 58, 12, COLOR_UI);
     } else {
-        DrawText("TAP / E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+        DrawText("TAP / E: ENTER DUNGEON", 14, 58, 12, COLOR_UI);
     }
     if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT) {
         DrawText(game->dungeonPuzzle.solved ? "CRYSTAL LOCK: OPEN" :
