@@ -62,8 +62,8 @@ static const Color COLOR_PLAYER = {174, 178, 165, 255};
 static const Color COLOR_PLAYER_DARK = {53, 58, 55, 255};
 static const Color COLOR_PLAYER_ACCENT = {126, 53, 43, 255};
 static const Color COLOR_UI = {218, 218, 205, 255};
-static const Color COLOR_UI_DARK = {20, 23, 21, 220};
-static const Color COLOR_UI_LINE = {117, 126, 113, 190};
+static const Color (Color){27, 31, 28, 245} = {20, 23, 21, 220};
+static const Color (Color){103, 111, 101, 255} = {117, 126, 113, 190};
 
 static float clampFloat(float value, float minValue, float maxValue);
 
@@ -1960,16 +1960,16 @@ static void drawNetworkPanel(const Game *game)
     int i;
 
     DrawRectangle(width - 112, 12, 100, 34,
-                  connected ? (Color){45, 70, 56, 235} : COLOR_UI_DARK);
-    DrawRectangleLines(width - 112, 12, 100, 34, COLOR_UI_LINE);
+                  connected ? (Color){45, 70, 56, 235} : (Color){27, 31, 28, 245});
+    DrawRectangleLines(width - 112, 12, 100, 34, (Color){103, 111, 101, 255});
     DrawText(connected ? TextFormat("ONLINE %d/8", playerCount) :
              connecting ? "CONNECTING" : "LAN  F2",
              width - (connecting ? 108 : 105), 22, 10, COLOR_UI);
 
     if (!game->networkPanelOpen) return;
 
-    DrawRectangle(panelX, panelY, panelWidth, panelHeight, COLOR_UI_DARK);
-    DrawRectangleLines(panelX, panelY, panelWidth, panelHeight, COLOR_UI_LINE);
+    DrawRectangle(panelX, panelY, panelWidth, panelHeight, (Color){27, 31, 28, 245});
+    DrawRectangleLines(panelX, panelY, panelWidth, panelHeight, (Color){103, 111, 101, 255});
     DrawText("LOCAL NETWORK", panelX + 12, panelY + 12, 15, COLOR_UI);
 
     if (connected || connecting) {
@@ -1985,7 +1985,7 @@ static void drawNetworkPanel(const Game *game)
         DrawRectangle((int)(panelX + panelWidth - 116),
                       panelY + 66, 104, 32, (Color){58, 39, 35, 245});
         DrawRectangleLines((int)(panelX + panelWidth - 116),
-                           panelY + 66, 104, 32, COLOR_UI_LINE);
+                           panelY + 66, 104, 32, (Color){103, 111, 101, 255});
         DrawText("DISCONNECT", panelX + panelWidth - 108,
                  panelY + 77, 10, COLOR_UI);
     } else {
@@ -1995,7 +1995,7 @@ static void drawNetworkPanel(const Game *game)
                  9, (Color){146, 151, 139, 255});
         DrawRectangle(panelX + 12, panelY + 66, 96, 32,
                       (Color){42, 48, 42, 245});
-        DrawRectangleLines(panelX + 12, panelY + 66, 96, 32, COLOR_UI_LINE);
+        DrawRectangleLines(panelX + 12, panelY + 66, 96, 32, (Color){103, 111, 101, 255});
         DrawText("SCAN", panelX + 43, panelY + 77, 11, COLOR_UI);
 
         for (i = 0; i < game->discoveredServerCount; ++i) {
@@ -2004,7 +2004,7 @@ static void drawNetworkPanel(const Game *game)
             DrawRectangle(panelX + 12, y, panelWidth - 24,
                           rowHeight - 3, (Color){30, 35, 31, 240});
             DrawRectangleLines(panelX + 12, y, panelWidth - 24,
-                               rowHeight - 3, COLOR_UI_LINE);
+                               rowHeight - 3, (Color){103, 111, 101, 255});
             DrawText(TextFormat("%s  %s:%d  %d/%d",
                      server->name, server->address, server->port,
                      server->players, server->capacity),
@@ -2065,7 +2065,7 @@ static void drawJoystick(const Game *game)
     DrawCircleV(game->joystickOrigin, game->joystickRadius,
                 (Color){16, 20, 17, 125});
     DrawCircleLines((int)game->joystickOrigin.x, (int)game->joystickOrigin.y,
-                    game->joystickRadius, COLOR_UI_LINE);
+                    game->joystickRadius, (Color){103, 111, 101, 255});
     DrawCircleV(knob, game->joystickRadius * 0.38f,
                 game->joystickActive ? (Color){192, 194, 179, 185} :
                                        (Color){139, 146, 132, 115});
@@ -2094,8 +2094,8 @@ static void drawHud(const Game *game)
         tile == TILE_SNOW ? "FROSTLAND" :
         tile == TILE_RUIN || tile == TILE_WALL ? "OLD RUINS" :
         tile == TILE_STONE ? "HIGHLANDS" : "WOODLAND";
-    DrawRectangle(margin, margin, panelWidth, panelHeight, COLOR_UI_DARK);
-    DrawRectangleLines(margin, margin, panelWidth, panelHeight, COLOR_UI_LINE);
+    DrawRectangle(margin, margin, panelWidth, panelHeight, (Color){27, 31, 28, 245});
+    DrawRectangleLines(margin, margin, panelWidth, panelHeight, (Color){103, 111, 101, 255});
     DrawText(location, margin + 10, margin + 7,
              (int)(14.0f * scale), COLOR_UI);
 }
