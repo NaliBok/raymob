@@ -2361,6 +2361,9 @@ void GameUpdate(Game *game, float deltaTime)
         int netY = movement.y > 0.35f ? 1 : movement.y < -0.35f ? -1 : 0;
         const float inputLookAhead = 10.0f;
 
+        NetSessionSetMoveSpeed(&game->network,
+                               CharacterMoveSpeed(&game->character));
+
         /* The client checks the local terrain before asking the server to move. */
         if (netX != 0 && collidesAtRadius(game, (Vector2){
                 game->playerPosition.x + (float)netX * inputLookAhead,
