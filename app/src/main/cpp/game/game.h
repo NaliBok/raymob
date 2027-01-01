@@ -35,6 +35,11 @@ typedef struct GameProp {
     float cooldown;
 } GameProp;
 
+typedef enum DungeonType {
+    DUNGEON_TYPE_CRYPT = 0,
+    DUNGEON_TYPE_CAVE = 1
+} DungeonType;
+
 typedef struct Game {
     uint8_t tiles[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
     WorldState world;
@@ -57,6 +62,7 @@ typedef struct Game {
     float worldTime;
     float saveTimer;
     bool inDungeon;
+    DungeonType dungeonType;
     Vector2 caveEntrance;
     Vector2 dungeonGate;
     Vector2 dungeonLever;
