@@ -56,11 +56,27 @@ the shared snapshot as sleeping for five minutes and can resume by reconnecting
 with the same sanitized player name. The simulation tick pauses while no
 players are connected.
 
+## In-game client
+
+The portable C99 client is in `app/src/main/cpp/game/net_session.c` and is
+included automatically by the active `game/*.c` build.
+
+During play, tap the `LAN` indicator in the upper-right corner or press F2.
+Enter an ASCII player name, press `SCAN`, then select a discovered server.
+The game connects over TCP, sends movement input, applies the server's own
+position from snapshots and draws other connected/sleeping players in the
+world. The default discovery port is 27571 and the game port is 27570.
+
+Dungeons remain local-only: joining from inside a dungeon and entering a
+dungeon while connected are blocked so players are not silently split into
+different dungeon instances. Disconnect before entering one.
+
 ## Current boundary
 
-This is the first dedicated-session transport layer: LAN discovery, capacity,
-join/resume, server-side movement and player snapshots are implemented. It is
-not yet wired to the active C99 game client, and combat, enemies, loot and
-dungeon state are not authoritative or replicated by this server yet. The
-older C++ `game/network.cpp` belongs to the previous game implementation and
-is intentionally not linked into the current Android build.
+The server currently owns session membership, sleeping/rejoin slots, movement
+and outdoor player positions. It does not yet own or replicate combat,
+enemy AI/health, projectiles, loot, inventory, dungeon transitions or puzzles.
+Those systems are still simulated locally on each client. The server state is
+held in memory; stopping the dedicated server discards sleeping player slots.
+The older C++ `game/network.cpp` belongs to the previous game implementation
+and is intentionally not linked into the current Android build.
