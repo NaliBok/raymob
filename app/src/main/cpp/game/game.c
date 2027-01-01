@@ -2009,7 +2009,7 @@ void GameDraw(const Game *game)
         DrawText("TAP / E: ROTATE MIRROR", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
         distanceSquared(game->playerPosition, game->dungeonLever) < 120.0f * 120.0f) {
-        DrawText("TAP / E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
+        DrawText("TAP / E: ACTIVATE LEVER", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 100.0f * 100.0f) {
         DrawText("STEP ON PLATE", 14, 58, 12, COLOR_UI);
