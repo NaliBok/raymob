@@ -28,6 +28,7 @@ typedef struct NetSession {
     int inputSequence;
     int inputX;
     int inputY;
+    float moveSpeed;
     float sendTimer;
     char inputBuffer[8192];
     size_t inputLength;
@@ -52,6 +53,7 @@ bool NetSessionConnect(NetSession *session, const char *host, int port,
                        const char *playerName, char *error, size_t errorCapacity);
 void NetSessionDisconnect(NetSession *session);
 void NetSessionSetInput(NetSession *session, int dx, int dy);
+void NetSessionSetMoveSpeed(NetSession *session, float moveSpeed);
 void NetSessionUpdate(NetSession *session, float deltaSeconds);
 bool NetSessionIsConnected(const NetSession *session);
 bool NetSessionIsReady(const NetSession *session);
