@@ -150,6 +150,7 @@ static void loadGame(Game *game)
         DungeonPuzzleSetState(&game->dungeonPuzzle,
             (uint8_t)((data->dungeonFlags >> 1) & 1),
             (uint8_t)((data->dungeonFlags >> 2) & 1));
+        if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
 
         memcpy(game->fogExplored, data->fogExplored, sizeof(game->fogExplored));
         memset(game->fogVisible, 0, sizeof(game->fogVisible));
@@ -1823,9 +1824,11 @@ void GameUpdate(Game *game, float deltaTime)
     game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
 
     if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
-        game->dungeonPuzzle.solved &&
+        game->dungeonPuzzle.solved && !game->dungeonGateOpen &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 25.0f * 25.0f) {
         game->dungeonGateOpen = true;
+        saveGame(game);
+        game->saveTimer = 0.0f;
     }
 
     for (i = 0; i < game->propCount; ++i) {
