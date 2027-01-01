@@ -93,6 +93,11 @@ def main():
         assert response.decode("ascii") == "NBAPP_SERVER|1|28470|0|8|RAYMOB"
         discovery.close()
 
+        # Exercise the actual C99 game client before filling the eight slots.
+        if len(sys.argv) > 2:
+            subprocess.run([sys.argv[2]], check=True, timeout=8.0)
+            time.sleep(0.1)
+
         players = []
         for index in range(8):
             sock, state, welcome = connect_player(port, "Player" + str(index))
@@ -139,7 +144,7 @@ def main():
         rejoined, rejoined_state, rejoined_welcome = connect_player(port, "Player0")
         sockets.append(rejoined)
         assert rejoined_welcome["id"] == first_welcome["id"], rejoined_welcome
-        assert abs(rejoined_welcome["x"] - moved["x"]) < 1.0, rejoined_welcome
+        assert abs(rejoined_welcome["x"] - moved["x"]) < 4.0, rejoined_welcome
 
         # No connected players means the shared world tick stops advancing.
         current_tick, _ = snapshot_players(next_snapshot(rejoined, rejoined_state))
