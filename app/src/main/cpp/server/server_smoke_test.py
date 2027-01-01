@@ -128,6 +128,12 @@ def main():
                     break
         assert moved is not None and moved["x"] > first_welcome["x"] + 15.0, moved
 
+        # Stop on the server and capture the settled position before disconnect.
+        first_sock.sendall(b"INPUT|1|2|0|0|190\n")
+        for _ in range(3):
+            tick, view = snapshot_players(next_snapshot(first_sock, first_state))
+            moved = view[first_welcome["id"]]
+
         # A disconnected character remains visible as sleeping and keeps its ID.
         first_sock.close()
         sockets.remove(first_sock)
