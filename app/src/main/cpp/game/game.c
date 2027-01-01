@@ -674,6 +674,40 @@ static void updateCamera(Game *game)
     game->camera.zoom = zoom;
 }
 
+static bool dungeonHasLineOfSight(const Game *game,
+                                    int startX, int startY,
+                                    int targetX, int targetY)
+{
+    int deltaX = abs(targetX - startX);
+    int stepX = startX < targetX ? 1 : -1;
+    int deltaY = -abs(targetY - startY);
+    int stepY = startY < targetY ? 1 : -1;
+    int error = deltaX + deltaY;
+
+    while (startX != targetX || startY != targetY) {
+        const int doubledError = error * 2;
+
+        if (doubledError >= deltaY) {
+            error += deltaY;
+            startX += stepX;
+        }
+        if (doubledError <= deltaX) {
+            error += deltaX;
+            startY += stepY;
+        }
+
+        /* The target wall remains visible; it blocks tiles behind it. */
+        if (startX == targetX && startY == targetY) return true;
+        if (startX < 0 || startY < 0 ||
+            startX >= GAME_MAP_WIDTH || startY >= GAME_MAP_HEIGHT) {
+            return false;
+        }
+        if (game->tiles[startY][startX] == TILE_WALL) return false;
+    }
+
+    return true;
+}
+
 static void updateFog(Game *game)
 {
     int x;
@@ -688,7 +722,9 @@ static void updateFog(Game *game)
         for (x = 0; x < GAME_MAP_WIDTH; ++x) {
             const int dx = x - playerTileX;
             const int dy = y - playerTileY;
-            const bool visible = dx * dx + dy * dy <= radius * radius;
+            const bool inRadius = dx * dx + dy * dy <= radius * radius;
+            const bool visible = inRadius &&
+                dungeonHasLineOfSight(game, playerTileX, playerTileY, x, y);
             game->fogVisible[y][x] = visible ? 1u : 0u;
             if (visible) game->fogExplored[y][x] = 1u;
         }
@@ -1436,8 +1472,8 @@ void GameDraw(const Game *game)
     BeginMode2D(game->camera);
     drawWorld(game);
     CombatDrawWorld(&game->combat);
-    drawFogOverlay(game);
     drawDungeonLight(game);
+    drawFogOverlay(game);
     EndMode2D();
 
     drawHud(game);
