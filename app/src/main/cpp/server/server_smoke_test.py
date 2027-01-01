@@ -117,7 +117,7 @@ def main():
         ninth.close()
 
         first_sock, first_state, first_welcome = players[0]
-        first_sock.sendall(b"INPUT|1|1|1|0\n")
+        first_sock.sendall(b"INPUT|1|1|1|0|190\n")
         moved = None
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
