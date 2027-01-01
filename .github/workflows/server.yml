@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "app/src/main/cpp/server/**"
+      - "app/src/main/cpp/game/net_session.*"
       - ".github/workflows/server.yml"
   push:
     branches:
