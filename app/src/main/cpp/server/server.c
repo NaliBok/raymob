@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -301,7 +302,7 @@ static void resetClient(Client *client)
     client->playerSlot = -1;
 }
 
-static void queueClientLine(Client *client, const char *line)
+static void appendClientLine(Client *client, const char *line)
 {
     size_t length;
     size_t pending;
@@ -314,14 +315,32 @@ static void queueClientLine(Client *client, const char *line)
         memmove(client->output, client->output + client->outputOffset, pending);
         client->outputLength = pending;
         client->outputOffset = 0;
-    } else {
-        /* A snapshot that has not started sending can be safely replaced. */
-        client->outputLength = 0;
-        pending = 0;
     }
     if (pending + length >= sizeof(client->output)) return;
     memcpy(client->output + pending, line, length);
     client->outputLength = pending + length;
+}
+
+static void queueClientSnapshot(Client *client, const char *line)
+{
+    size_t length;
+    if (client == NULL || line == NULL || !client->connected) return;
+    length = strlen(line);
+    if (length == 0 || length >= sizeof(client->output)) return;
+
+    if (client->outputOffset > 0) {
+        const size_t pending = client->outputLength - client->outputOffset;
+        memmove(client->output, client->output + client->outputOffset, pending);
+        client->outputLength = pending;
+        client->outputOffset = 0;
+        if (pending + length >= sizeof(client->output)) return;
+        memcpy(client->output + pending, line, length);
+        client->outputLength = pending + length;
+    } else {
+        memcpy(client->output, line, length);
+        client->outputLength = length;
+        client->outputOffset = 0;
+    }
 }
 
 static int flushClientOutput(Client *client)
@@ -369,7 +388,7 @@ static int queueErrorAndDisconnect(int clientIndex, const char *message)
     char line[256];
     Client *client = &g_clients[clientIndex];
     (void)snprintf(line, sizeof(line), "ERROR|%s\n", message);
-    queueClientLine(client, line);
+    appendClientLine(client, line);
     (void)flushClientOutput(client);
     disconnectClient(clientIndex, monotonicMilliseconds());
     return 0;
@@ -436,7 +455,7 @@ static int attachPlayer(Client *client, const char *requestedName)
             SERVER_PROTOCOL_VERSION, g_players[playerSlot].id,
             (unsigned int)g_worldSeed,
             g_players[playerSlot].x, g_players[playerSlot].y);
-        queueClientLine(client, welcome);
+        appendClientLine(client, welcome);
     }
 
     printf("Player %s joined as id %d (%d/%d).\n",
@@ -491,7 +510,7 @@ static int parseInputLine(Client *client, char *line)
 
     if (strcmp(fields[0], "PING") == 0 && count == 2 &&
         strcmp(fields[1], "1") == 0) {
-        queueClientLine(client, "PONG|1\n");
+        appendClientLine(client, "PONG|1\n");
         return 1;
     }
 
@@ -568,7 +587,7 @@ static NbSocket createTcpListener(int port)
     int reuse = 1;
 
     socketValue = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (socketValue == NB_INVALID_SOCKET) return 0;
+    if (socketValue == NB_INVALID_SOCKET) return NB_INVALID_SOCKET;
 #ifdef _WIN32
     (void)setsockopt(socketValue, SOL_SOCKET, SO_REUSEADDR,
         (const char *)&reuse, (int)sizeof(reuse));
@@ -702,7 +721,7 @@ static void updatePlayers(float deltaSeconds)
         length = dx * dx + dy * dy;
         if (length > 0.0f) {
             if (length > 1.0f) {
-                const float inverseLength = 1.0f / (float)sqrt(length);
+                const float inverseLength = 1.0f / sqrtf(length);
                 dx *= inverseLength;
                 dy *= inverseLength;
             }
@@ -767,7 +786,7 @@ static void broadcastSnapshots(void)
         if (used < sizeof(snapshot) - 2) {
             snapshot[used++] = '\n';
             snapshot[used] = '\0';
-            queueClientLine(client, snapshot);
+            queueClientSnapshot(client, snapshot);
         }
     }
 }
