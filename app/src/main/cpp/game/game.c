@@ -657,7 +657,7 @@ static bool collidesAtRadius(const Game *game, Vector2 position, float radius)
                     return true;
                 }
                 tile = game->tiles[tileY][tileX];
-                if (tile == TILE_WALL) return true;
+                if (tile == TILE_WALL || tile == TILE_WATER) return true;
             } else {
                 tile = WorldGetTile(&game->world, tileX, tileY);
                 if (tile == TILE_WATER || tile == TILE_WALL) return true;
@@ -1085,6 +1085,23 @@ static void drawGroundTile(int x, int y, uint8_t tile)
         DrawCircle(px + 12 + (int)(variation % 23u),
                    py + 14 + (int)((variation >> 4) % 23u),
                    2.0f, (Color){151, 158, 155, 255});
+    }
+
+    if (tile == TILE_WATER) {
+        const int offset = (int)(variation % 9u);
+        DrawLine(px + 7 + offset, py + 14,
+                 px + 23 + offset, py + 14,
+                 (Color){48, 73, 75, 190});
+        DrawLine(px + 18, py + 29 + offset / 2,
+                 px + 37, py + 29 + offset / 2,
+                 (Color){48, 73, 75, 170});
+    }
+
+    if (tile == TILE_STONE && variation % 17u == 0u) {
+        DrawLine(px + 11, py + 13, px + 17, py + 17,
+                 (Color){55, 57, 53, 170});
+        DrawLine(px + 17, py + 17, px + 22, py + 15,
+                 (Color){55, 57, 53, 170});
     }
 }
 
@@ -1765,7 +1782,9 @@ void GameDraw(const Game *game)
         distanceSquared(game->playerPosition, game->dungeonPlate) < 100.0f * 100.0f) {
         DrawText("STEP ON PLATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon) {
-        DrawText("TAP / E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
+        DrawText(game->dungeonType == DUNGEON_TYPE_CAVE ?
+                 "TAP / E: EXIT CAVE" : "TAP / E: EXIT DUNGEON",
+                 14, 58, 12, COLOR_UI);
     } else {
         DrawText("TAP / E: ENTER CAVE", 14, 58, 12, COLOR_UI);
     }
