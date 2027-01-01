@@ -1,0 +1,30 @@
+name: Dedicated Server
+
+on:
+  pull_request:
+    paths:
+      - "app/src/main/cpp/server/**"
+      - ".github/workflows/server.yml"
+  push:
+    branches:
+      - action-roguelike-core
+    paths:
+      - "app/src/main/cpp/server/**"
+      - ".github/workflows/server.yml"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S app/src/main/cpp/server -B build-server -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-server --config Release --parallel
+      - name: Test server protocol and lifecycle
+        if: runner.os == 'Linux'
+        run: ctest --test-dir build-server --build-config Release --output-on-failure
