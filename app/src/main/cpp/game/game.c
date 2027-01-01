@@ -1940,12 +1940,14 @@ static void drawNetworkPanel(const Game *game)
     const int width = GetScreenWidth();
     const int height = GetScreenHeight();
     const bool connected = NetSessionIsReady(&game->network);
+    const bool connecting = NetSessionIsConnected(&game->network) && !connected;
     const int playerCount = connected ? game->network.playerCount : 0;
     const int panelWidth = width < 380 ? width - 24 : 356;
     const int panelX = (width - panelWidth) / 2;
     const int panelY = height < 540 ? 54 : 70;
     const int panelHeight = game->networkPanelOpen ?
-        (connected ? 142 : 124 + game->discoveredServerCount * 34) : 0;
+        ((connected || connecting) ? 142 :
+         144 + game->discoveredServerCount * 34) : 0;
     const int rowTop = panelY + 112;
     const int rowHeight = 34;
     int i;
@@ -1953,8 +1955,9 @@ static void drawNetworkPanel(const Game *game)
     DrawRectangle(width - 112, 12, 100, 34,
                   connected ? (Color){45, 70, 56, 235} : COLOR_UI_DARK);
     DrawRectangleLines(width - 112, 12, 100, 34, COLOR_UI_LINE);
-    DrawText(connected ? TextFormat("ONLINE %d/8", playerCount) : "LAN  F2",
-             width - 105, 22, 11, COLOR_UI);
+    DrawText(connected ? TextFormat("ONLINE %d/8", playerCount) :
+             connecting ? "CONNECTING" : "LAN  F2",
+             width - (connecting ? 108 : 105), 22, 10, COLOR_UI);
 
     if (!game->networkPanelOpen) return;
 
@@ -1962,11 +1965,16 @@ static void drawNetworkPanel(const Game *game)
     DrawRectangleLines(panelX, panelY, panelWidth, panelHeight, COLOR_UI_LINE);
     DrawText("LOCAL NETWORK", panelX + 12, panelY + 12, 15, COLOR_UI);
 
-    if (connected) {
-        DrawText(TextFormat("PLAYER ID %d  WORLD %u",
-                 game->network.playerId,
-                 (unsigned int)game->network.worldSeed),
-                 panelX + 12, panelY + 40, 11, COLOR_UI);
+    if (connected || connecting) {
+        if (connected) {
+            DrawText(TextFormat("PLAYER ID %d  WORLD %u",
+                     game->network.playerId,
+                     (unsigned int)game->network.worldSeed),
+                     panelX + 12, panelY + 40, 11, COLOR_UI);
+        } else {
+            DrawText("WAITING FOR SERVER WELCOME", panelX + 12,
+                     panelY + 40, 10, COLOR_UI);
+        }
         DrawRectangle((int)(panelX + panelWidth - 116),
                       panelY + 66, 104, 32, (Color){58, 39, 35, 245});
         DrawRectangleLines((int)(panelX + panelWidth - 116),
