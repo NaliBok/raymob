@@ -122,7 +122,8 @@ static void spawnLoot(CombatState *combat, Vector2 position,
 
 static bool isBossEnemy(EnemyType type)
 {
-    return type == ENEMY_BOSS || type == ENEMY_CAVE_BOSS;
+    return type == ENEMY_BOSS || type == ENEMY_CAVE_BOSS ||
+           type == ENEMY_KEEP_WARDEN;
 }
 
 static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
@@ -146,7 +147,8 @@ static void damageEnemy(CombatState *combat, GameEnemy *enemy, float damage)
 }
 
 static void spawnEnemyGroup(CombatState *combat, Vector2 center,
-                             bool dungeonEncounter, bool caveEncounter)
+                             bool dungeonEncounter, bool caveEncounter,
+                             bool fortressEncounter)
 {
     static const Vector2 offsets[7] = {
         {-42.0f, -24.0f}, {-12.0f, -42.0f}, {24.0f, -27.0f},
@@ -169,16 +171,22 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center,
             enemy->type = i < 3 ? ENEMY_WOLF :
                           i < 5 ? ENEMY_GOBLIN :
                           i == 5 ? ENEMY_BRUTE : ENEMY_CAVE_BOSS;
+        } else if (fortressEncounter) {
+            enemy->type = i < 3 ? ENEMY_SKELETON :
+                          i < 5 ? ENEMY_BRUTE :
+                          i == 5 ? ENEMY_GOBLIN : ENEMY_KEEP_WARDEN;
         } else {
             enemy->type = i < 4 ? ENEMY_SKELETON :
                           i < 6 ? ENEMY_BRUTE : ENEMY_BOSS;
         }
         if (isBossEnemy(enemy->type)) {
             enemy->position = (Vector2){
-                40.0f * 48.0f, 33.0f * 48.0f
+                40.0f * 48.0f,
+                (enemy->type == ENEMY_KEEP_WARDEN ? 12.0f : 33.0f) * 48.0f
             };
         }
-        enemy->hp = enemy->type == ENEMY_CAVE_BOSS ? 410.0f :
+        enemy->hp = enemy->type == ENEMY_KEEP_WARDEN ? 470.0f :
+                    enemy->type == ENEMY_CAVE_BOSS ? 410.0f :
                     enemy->type == ENEMY_BOSS ? 320.0f :
                     enemy->type == ENEMY_BRUTE ? 88.0f :
                     enemy->type == ENEMY_WOLF ? 58.0f :
@@ -188,20 +196,24 @@ static void spawnEnemyGroup(CombatState *combat, Vector2 center,
         enemy->attackCooldown = isBossEnemy(enemy->type) ? 2.0f :
                                 0.6f + (float)i * 0.17f;
         enemy->hitFlash = 0.0f;
-        enemy->radius = enemy->type == ENEMY_CAVE_BOSS ? 24.0f :
+        enemy->radius = enemy->type == ENEMY_KEEP_WARDEN ? 23.0f :
+                        enemy->type == ENEMY_CAVE_BOSS ? 24.0f :
                         enemy->type == ENEMY_BOSS ? 22.0f :
                         enemy->type == ENEMY_BRUTE ? 16.0f :
                         enemy->type == ENEMY_WOLF ? 11.0f : 12.0f;
-        enemy->attackRange = enemy->type == ENEMY_SKELETON ? 230.0f :
+        enemy->attackRange = enemy->type == ENEMY_KEEP_WARDEN ? 52.0f :
+                             enemy->type == ENEMY_SKELETON ? 230.0f :
                              enemy->type == ENEMY_CAVE_BOSS ? 145.0f :
                              enemy->type == ENEMY_BOSS ? 125.0f :
                              enemy->type == ENEMY_WOLF ? 36.0f : 31.0f;
-        enemy->moveSpeed = enemy->type == ENEMY_CAVE_BOSS ? 48.0f :
+        enemy->moveSpeed = enemy->type == ENEMY_KEEP_WARDEN ? 42.0f :
+                           enemy->type == ENEMY_CAVE_BOSS ? 48.0f :
                            enemy->type == ENEMY_BOSS ? 54.0f :
                            enemy->type == ENEMY_BRUTE ? 43.0f :
                            enemy->type == ENEMY_SKELETON ? 48.0f :
                            enemy->type == ENEMY_WOLF ? 82.0f : ENEMY_SPEED;
-        enemy->attackDamage = enemy->type == ENEMY_CAVE_BOSS ? 20.0f :
+        enemy->attackDamage = enemy->type == ENEMY_KEEP_WARDEN ? 24.0f :
+                              enemy->type == ENEMY_CAVE_BOSS ? 20.0f :
                               enemy->type == ENEMY_BOSS ? 18.0f :
                               enemy->type == ENEMY_BRUTE ? 16.0f :
                               enemy->type == ENEMY_SKELETON ? 7.0f :
@@ -289,7 +301,7 @@ void CombatInit(CombatState *combat, Vector2 spawn)
     combat->playerHp = 100.0f;
     combat->playerMaxHp = 100.0f;
     combat->facing = (Vector2){1.0f, 0.0f};
-    spawnEnemyGroup(combat, spawn, false, false);
+    spawnEnemyGroup(combat, spawn, false, false, false);
 }
 
 static int combatChunkForPosition(float worldPosition)
@@ -373,7 +385,7 @@ void CombatInitDungeon(CombatState *combat, Vector2 spawn)
     combat->playerHp = 100.0f;
     combat->playerMaxHp = 100.0f;
     combat->facing = (Vector2){1.0f, 0.0f};
-    spawnEnemyGroup(combat, spawn, true, false);
+    spawnEnemyGroup(combat, spawn, true, false, false);
 }
 
 void CombatInitCave(CombatState *combat, Vector2 spawn)
@@ -384,7 +396,18 @@ void CombatInitCave(CombatState *combat, Vector2 spawn)
     combat->playerHp = 100.0f;
     combat->playerMaxHp = 100.0f;
     combat->facing = (Vector2){1.0f, 0.0f};
-    spawnEnemyGroup(combat, spawn, true, true);
+    spawnEnemyGroup(combat, spawn, true, true, false);
+}
+
+void CombatInitFortress(CombatState *combat, Vector2 spawn)
+{
+    if (combat == NULL) return;
+
+    memset(combat, 0, sizeof(*combat));
+    combat->playerHp = 100.0f;
+    combat->playerMaxHp = 100.0f;
+    combat->facing = (Vector2){1.0f, 0.0f};
+    spawnEnemyGroup(combat, spawn, true, false, true);
 }
 
 bool CombatIsDodging(const CombatState *combat)
@@ -547,7 +570,27 @@ void CombatUpdate(CombatState *combat, Vector2 playerPosition,
                           playerPosition.y - enemy->position.y};
         distance = sqrtf(lengthSquared(delta));
 
-        if (isBossEnemy(enemy->type)) {
+        if (enemy->type == ENEMY_KEEP_WARDEN) {
+            if (distance > enemy->attackRange) {
+                const Vector2 direction = normalize(delta);
+                enemy->velocity = (Vector2){direction.x * enemy->moveSpeed,
+                                            direction.y * enemy->moveSpeed};
+                enemy->position.x += enemy->velocity.x * deltaTime;
+                enemy->position.y += enemy->velocity.y * deltaTime;
+            } else {
+                enemy->velocity = (Vector2){0.0f, 0.0f};
+                if (enemy->attackCooldown <= 0.0f) {
+                    if (combat->invulnerability <= 0.0f &&
+                        combat->dodgeTime <= 0.0f) {
+                        combat->playerHp = fmaxf(0.0f,
+                            combat->playerHp -
+                            incomingDamage(enemy->attackDamage, defense));
+                        combat->hurtFlash = 0.18f;
+                    }
+                    enemy->attackCooldown = 1.7f;
+                }
+            }
+        } else if (isBossEnemy(enemy->type)) {
             if (distance > enemy->attackRange) {
                 const Vector2 direction = normalize(delta);
                 enemy->velocity = (Vector2){direction.x * enemy->moveSpeed,
@@ -636,6 +679,7 @@ void CombatDrawEnemy(const CombatState *combat, int enemyIndex)
         (Color){222, 190, 151, 255} :
         enemy->type == ENEMY_SKELETON ? (Color){170, 170, 155, 255} :
         enemy->type == ENEMY_CAVE_BOSS ? (Color){106, 112, 101, 255} :
+        enemy->type == ENEMY_KEEP_WARDEN ? (Color){111, 119, 124, 255} :
         enemy->type == ENEMY_BOSS ? (Color){128, 57, 48, 255} :
         enemy->type == ENEMY_WOLF ? (Color){88, 91, 83, 255} :
         enemy->type == ENEMY_BRUTE ? (Color){111, 69, 57, 255} :
@@ -669,6 +713,20 @@ void CombatDrawEnemy(const CombatState *combat, int enemyIndex)
                (int)(enemy->position.y - 6.0f), 1.5f,
                (Color){205, 190, 142, 255});
 
+    if (enemy->type == ENEMY_KEEP_WARDEN) {
+        DrawRectangle((int)(enemy->position.x - 7.0f),
+                      (int)(enemy->position.y - 20.0f), 14, 8,
+                      (Color){73, 82, 88, 255});
+        DrawRectangle((int)(enemy->position.x + 12.0f),
+                      (int)(enemy->position.y - 3.0f), 8, 17,
+                      (Color){76, 84, 89, 255});
+        DrawLine((int)(enemy->position.x + 12.0f),
+                 (int)(enemy->position.y - 3.0f),
+                 (int)(enemy->position.x + 20.0f),
+                 (int)(enemy->position.y + 13.0f),
+                 (Color){151, 155, 151, 255});
+    }
+
     if (enemy->type == ENEMY_CAVE_BOSS) {
         DrawTriangle(
             (Vector2){enemy->position.x - 18.0f, enemy->position.y - 14.0f},
@@ -683,7 +741,9 @@ void CombatDrawEnemy(const CombatState *combat, int enemyIndex)
     }
 
     if (isBossEnemy(enemy->type)) {
-        DrawText(enemy->type == ENEMY_CAVE_BOSS ? "CAVE GUARDIAN" : "CRYPT WARDEN",
+        DrawText(enemy->type == ENEMY_CAVE_BOSS ? "CAVE GUARDIAN" :
+                 enemy->type == ENEMY_KEEP_WARDEN ? "KEEP WARDEN" :
+                 "CRYPT WARDEN",
                  (int)enemy->position.x - 42,
                  (int)(enemy->position.y - enemy->radius - 23.0f),
                  10, (Color){210, 185, 157, 255});
