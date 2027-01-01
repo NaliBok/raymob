@@ -1063,7 +1063,7 @@ static void drawDungeonLighting(const Game *game)
     EndBlendMode();
 }
 
-static void drawGroundTile(int x, int y, uint8_t tile)
+static void drawGroundTile(const Game *game, int x, int y, uint8_t tile)
 {
     const int px = x * GAME_TILE_SIZE;
     const int py = y * GAME_TILE_SIZE;
@@ -1106,6 +1106,25 @@ static void drawGroundTile(int x, int y, uint8_t tile)
         DrawCircle(px + 12 + (int)(variation % 23u),
                    py + 14 + (int)((variation >> 4) % 23u),
                    2.0f, (Color){151, 158, 155, 255});
+    }
+
+    if (game != NULL && game->inDungeon &&
+        game->dungeonType == DUNGEON_TYPE_CAVE && tile == TILE_WALL) {
+        const int offsetX = 5 + (int)(variation % 15u);
+        const int offsetY = 5 + (int)((variation >> 5) % 17u);
+        DrawTriangle(
+            (Vector2){(float)(px + offsetX), (float)(py + offsetY)},
+            (Vector2){(float)(px + offsetX + 13), (float)(py + offsetY - 5)},
+            (Vector2){(float)(px + offsetX + 20), (float)(py + offsetY + 9)},
+            (Color){42, 45, 41, 255});
+        DrawTriangle(
+            (Vector2){(float)(px + offsetX + 18), (float)(py + offsetY + 12)},
+            (Vector2){(float)(px + offsetX + 34), (float)(py + offsetY + 3)},
+            (Vector2){(float)(px + offsetX + 41), (float)(py + offsetY + 19)},
+            (Color){26, 29, 27, 255});
+        DrawLine(px + offsetX, py + offsetY + 15,
+                 px + offsetX + 7, py + offsetY + 20,
+                 (Color){57, 60, 53, 190});
     }
 
     if (tile == TILE_WATER) {
@@ -1342,7 +1361,7 @@ static void drawWorld(const Game *game)
                 ((x >= 0 && y >= 0 && x < GAME_MAP_WIDTH && y < GAME_MAP_HEIGHT) ?
                     game->tiles[y][x] : TILE_WALL) :
                 WorldGetTile(&game->world, x, y);
-            drawGroundTile(x, y, tile);
+            drawGroundTile(game, x, y, tile);
         }
     }
 
