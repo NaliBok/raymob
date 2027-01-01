@@ -6,6 +6,7 @@
 #include "character.h"
 #include "chunk_world.h"
 #include "dungeon_puzzle.h"
+#include "net_session.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -77,6 +78,14 @@ typedef struct Game {
     int lightingHeight;
     bool lightingReady;
     bool lightingAttempted;
+    NetSession network;
+    NetDiscoveredServer discoveredServers[NET_SESSION_MAX_PLAYERS];
+    int discoveredServerCount;
+    bool networkPanelOpen;
+    bool networkJoinPending;
+    bool networkReadyApplied;
+    uint64_t networkAppliedTick;
+    float networkScanCooldown;
     CombatState combat;
     Character character;
 } Game;
