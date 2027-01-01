@@ -102,7 +102,9 @@ static void saveGame(const Game *game)
         data.itemPresent[i] = game->character.inventory[i].name != NULL ? 1u : 0u;
     }
     data.inDungeon = game->inDungeon ? 1 : 0;
-    data.dungeonGateOpen = game->dungeonGateOpen ? 1 : 0;
+    data.dungeonGateOpen = (game->dungeonGateOpen ? 1 : 0) |
+        ((int)(game->dungeonPuzzle.mirrorState[0] & 1u) << 1) |
+        ((int)(game->dungeonPuzzle.mirrorState[1] & 1u) << 2);
     data.worldSeed = game->worldSeed;
     memcpy(data.fogExplored, game->fogExplored, sizeof(data.fogExplored));
     data.combat = game->combat;
@@ -131,16 +133,19 @@ static void loadGame(Game *game)
         game->worldSeed = data->worldSeed != 0u ?
                           data->worldSeed : 0x91E10DA5u;
         game->inDungeon = data->inDungeon != 0;
-        game->dungeonGateOpen = data->dungeonGateOpen != 0;
+        game->dungeonGateOpen = (data->dungeonGateOpen & 1) != 0;
         game->playerPosition = (Vector2){data->playerX, data->playerY};
 
         if (game->inDungeon) {
             WorldInit(&game->world, game->worldSeed, 0, 0);
             generateDungeon(game);
-            game->dungeonGateOpen = data->dungeonGateOpen != 0;
+            game->dungeonGateOpen = (data->dungeonGateOpen & 1) != 0;
         } else {
             loadOutdoorWorld(game);
         }
+        DungeonPuzzleSetState(&game->dungeonPuzzle,
+            (uint8_t)((data->dungeonGateOpen >> 1) & 1),
+            (uint8_t)((data->dungeonGateOpen >> 2) & 1));
 
         memcpy(game->fogExplored, data->fogExplored, sizeof(game->fogExplored));
         memset(game->fogVisible, 0, sizeof(game->fogVisible));
@@ -452,7 +457,6 @@ static void generateDungeon(Game *game)
     for (x = 28; x <= 31; ++x) game->tiles[32][x] = TILE_STONE;
 
     game->propCount = 0;
-    game->dungeonGateOpen = false;
     game->dungeonGate = (Vector2){
         26.5f * GAME_TILE_SIZE, 20.5f * GAME_TILE_SIZE
     };
@@ -510,6 +514,12 @@ static bool collidesAtRadius(const Game *game, Vector2 position, float radius)
                 if (tile == TILE_WATER || tile == TILE_WALL) return true;
             }
         }
+    }
+
+    if (game->inDungeon && DungeonPuzzleMirrorAt(
+            &game->dungeonPuzzle, position, (float)GAME_TILE_SIZE,
+            radius + 10.0f) >= 0) {
+        return true;
     }
 
     for (i = 0; i < game->propCount; ++i) {
@@ -619,6 +629,8 @@ static bool interactPressed(const Game *game)
             return distanceSquared(worldPoint, game->caveEntrance) < 100.0f * 100.0f;
         }
         return distanceSquared(worldPoint, game->dungeonLever) < 85.0f * 85.0f ||
+               DungeonPuzzleMirrorAt(&game->dungeonPuzzle, worldPoint,
+                   (float)GAME_TILE_SIZE, 78.0f) >= 0 ||
                distanceSquared(worldPoint,
                    (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
                              11.0f * GAME_TILE_SIZE + 24.0f}) < 100.0f * 100.0f;
@@ -634,6 +646,8 @@ static bool interactPressed(const Game *game)
             if (game->inDungeon &&
                 (distanceSquared(worldPoint, game->dungeonLever) <
                  85.0f * 85.0f ||
+                 DungeonPuzzleMirrorAt(&game->dungeonPuzzle, worldPoint,
+                     (float)GAME_TILE_SIZE, 78.0f) >= 0 ||
                  distanceSquared(worldPoint,
                     (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
                               11.0f * GAME_TILE_SIZE + 24.0f}) <
@@ -991,6 +1005,10 @@ static void drawWorld(const Game *game)
         }
     }
 
+    if (game->inDungeon) {
+        DungeonPuzzleDraw(&game->dungeonPuzzle, (float)GAME_TILE_SIZE);
+    }
+
     for (i = 0; i < game->propCount; ++i) {
         const GameProp *prop = &game->props[i];
         if (prop->position.x < game->playerPosition.x - halfWidth - 64.0f ||
@@ -1100,6 +1118,7 @@ void GameInit(Game *game)
     if (game == NULL) return;
 
     memset(game, 0, sizeof(*game));
+    DungeonPuzzleInit(&game->dungeonPuzzle);
     game->userZoom = 1.0f;
     game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
     if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
@@ -1193,6 +1212,7 @@ void GameUpdate(Game *game, float deltaTime)
             };
             game->inDungeon = false;
             game->dungeonGateOpen = false;
+            DungeonPuzzleInit(&game->dungeonPuzzle);
             loadOutdoorWorld(game);
             CombatInit(&game->combat, (Vector2){
                 game->playerPosition.x - 230.0f,
@@ -1222,10 +1242,19 @@ void GameUpdate(Game *game, float deltaTime)
             11.0f * GAME_TILE_SIZE + 24.0f
         };
 
-        if (game->inDungeon &&
+        if (game->inDungeon && DungeonPuzzleRotateAt(
+                &game->dungeonPuzzle, game->playerPosition,
+                (float)GAME_TILE_SIZE, 86.0f)) {
+            if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
+            saveGame(game);
+            game->saveTimer = 0.0f;
+        } else if (game->inDungeon &&
             distanceSquared(game->playerPosition, game->dungeonLever) <
             82.0f * 82.0f) {
-            game->dungeonGateOpen = !game->dungeonGateOpen;
+            if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
+            else game->dungeonGateOpen = !game->dungeonGateOpen;
+            saveGame(game);
+            game->saveTimer = 0.0f;
         } else if (!game->inDungeon &&
             distanceSquared(game->playerPosition, game->caveEntrance) <
             92.0f * 92.0f) {
@@ -1412,7 +1441,11 @@ void GameDraw(const Game *game)
     EndMode2D();
 
     drawHud(game);
-    if (game->inDungeon &&
+    if (game->inDungeon && DungeonPuzzleMirrorAt(
+            &game->dungeonPuzzle, game->playerPosition,
+            (float)GAME_TILE_SIZE, 108.0f) >= 0) {
+        DrawText("TAP / E: ROTATE MIRROR", 14, 58, 12, COLOR_UI);
+    } else if (game->inDungeon &&
         distanceSquared(game->playerPosition, game->dungeonLever) < 120.0f * 120.0f) {
         DrawText("TAP / E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon &&
@@ -1422,6 +1455,10 @@ void GameDraw(const Game *game)
         DrawText("TAP / E: EXIT DUNGEON", 14, 58, 12, COLOR_UI);
     } else {
         DrawText("TAP / E: ENTER CAVE", 14, 58, 12, COLOR_UI);
+    }
+    if (game->inDungeon) {
+        DrawText(game->dungeonPuzzle.solved ? "CRYSTAL LOCK: OPEN" :
+                 "CRYSTAL LOCK: ALIGN MIRRORS", 14, 78, 11, COLOR_UI);
     }
     DrawText(TextFormat("WEAPON %s", CharacterWeaponName(
                  CharacterAttackMode(&game->character))),
