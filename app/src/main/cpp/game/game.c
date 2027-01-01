@@ -825,35 +825,56 @@ static void updateCamera(Game *game)
     game->camera.zoom = zoom;
 }
 
-static bool dungeonHasLineOfSight(const Game *game,
-                                    int startX, int startY,
-                                    int targetX, int targetY)
+static bool dungeonTileBlocksSight(const Game *game, int x, int y)
 {
-    int deltaX = abs(targetX - startX);
-    int stepX = startX < targetX ? 1 : -1;
-    int deltaY = -abs(targetY - startY);
-    int stepY = startY < targetY ? 1 : -1;
-    int error = deltaX + deltaY;
+    if (x < 0 || y < 0 ||
+        x >= GAME_MAP_WIDTH || y >= GAME_MAP_HEIGHT) {
+        return true;
+    }
+    return game->tiles[y][x] == TILE_WALL;
+}
 
-    while (startX != targetX || startY != targetY) {
-        const int doubledError = error * 2;
+static bool dungeonHasLineOfSight(const Game *game,
+                                  int startX, int startY,
+                                  int targetX, int targetY)
+{
+    const int deltaX = abs(targetX - startX);
+    const int deltaY = abs(targetY - startY);
+    const int stepX = startX < targetX ? 1 : -1;
+    const int stepY = startY < targetY ? 1 : -1;
+    int traversedX = 0;
+    int traversedY = 0;
+    int x = startX;
+    int y = startY;
 
-        if (doubledError >= deltaY) {
-            error += deltaY;
-            startX += stepX;
-        }
-        if (doubledError <= deltaX) {
-            error += deltaX;
-            startY += stepY;
+    while (traversedX < deltaX || traversedY < deltaY) {
+        const int decision = (1 + 2 * traversedX) * deltaY -
+                             (1 + 2 * traversedY) * deltaX;
+
+        if (decision == 0) {
+            const bool blockedSideX =
+                dungeonTileBlocksSight(game, x + stepX, y);
+            const bool blockedSideY =
+                dungeonTileBlocksSight(game, x, y + stepY);
+
+            /* A diagonal ray cannot pass through a sealed wall corner. */
+            if (blockedSideX && blockedSideY) return false;
+
+            x += stepX;
+            y += stepY;
+            ++traversedX;
+            ++traversedY;
+        } else if (decision < 0) {
+            x += stepX;
+            ++traversedX;
+        } else {
+            y += stepY;
+            ++traversedY;
         }
 
-        /* The target wall remains visible; it blocks tiles behind it. */
-        if (startX == targetX && startY == targetY) return true;
-        if (startX < 0 || startY < 0 ||
-            startX >= GAME_MAP_WIDTH || startY >= GAME_MAP_HEIGHT) {
-            return false;
-        }
-        if (game->tiles[startY][startX] == TILE_WALL) return false;
+        /* The target wall itself remains visible. */
+        if (x == targetX && y == targetY) return true;
+        if (dungeonTileBlocksSight(game, x, y)) return false;
     }
 
     return true;
