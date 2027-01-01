@@ -435,6 +435,10 @@ static void closeSessionSocket(NetSession *session)
     session->outputLength = 0;
     session->outputOffset = 0;
     session->playerCount = 0;
+    session->worldTick = 0;
+    session->worldSeed = 0;
+    session->playerX = 0.0f;
+    session->playerY = 0.0f;
 }
 
 void NetSessionInit(NetSession *session)
@@ -524,6 +528,10 @@ bool NetSessionConnect(NetSession *session, const char *host, int port,
     session->outputLength = 0;
     session->outputOffset = 0;
     session->playerCount = 0;
+    session->worldTick = 0;
+    session->worldSeed = 0;
+    session->playerX = 0.0f;
+    session->playerY = 0.0f;
     session->lastError[0] = '\0';
 
     sanitizeName(playerName, safeName);
