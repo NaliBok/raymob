@@ -17,3 +17,11 @@ if(MSVC)
 else()
     target_compile_options(nbapp_server PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+if(NOT WIN32)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    enable_testing()
+    add_test(NAME server_smoke_test
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/server_smoke_test.py
+                $<TARGET_FILE:nbapp_server>)
+endif()
