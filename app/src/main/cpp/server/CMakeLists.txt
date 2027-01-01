@@ -9,7 +9,7 @@ add_executable(nbapp_server server.c)
 if(WIN32)
     target_link_libraries(nbapp_server PRIVATE ws2_32)
 else()
-    find_package(Threads REQUIRED)
+    target_link_libraries(nbapp_server PRIVATE m)
 endif()
 
 if(MSVC)
