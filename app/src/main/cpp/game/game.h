@@ -63,6 +63,10 @@ typedef struct Game {
     Vector2 dungeonPlate;
     bool dungeonGateOpen;
     DungeonPuzzle dungeonPuzzle;
+    RenderTexture2D lightingTarget;
+    int lightingWidth;
+    int lightingHeight;
+    bool lightingReady;
     CombatState combat;
     Character character;
 } Game;
