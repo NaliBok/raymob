@@ -494,6 +494,22 @@ static void generateCryptDungeon(Game *game)
             (Vector2){22.0f * GAME_TILE_SIZE, 29.0f * GAME_TILE_SIZE});
     addProp(game, GAME_PROP_SPIKE_TRAP,
             (Vector2){30.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){6.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){12.5f * GAME_TILE_SIZE, 15.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){21.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){30.5f * GAME_TILE_SIZE, 8.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){21.5f * GAME_TILE_SIZE, 35.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){30.5f * GAME_TILE_SIZE, 35.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){36.5f * GAME_TILE_SIZE, 28.5f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_TORCH,
+            (Vector2){43.5f * GAME_TILE_SIZE, 39.5f * GAME_TILE_SIZE});
 
     /* Optional side chambers vary the dungeon layout while staying connected. */
     randomState = game->worldSeed ^ 0xD06E0A31u;
@@ -641,6 +657,14 @@ static void generateCaveDungeon(Game *game)
     game->dungeonLever = (Vector2){0.0f, 0.0f};
     game->dungeonPlate = (Vector2){0.0f, 0.0f};
     game->dungeonGateOpen = false;
+    addProp(game, GAME_PROP_GLOW_CRYSTAL,
+            (Vector2){12.0f * GAME_TILE_SIZE, 30.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_GLOW_CRYSTAL,
+            (Vector2){21.0f * GAME_TILE_SIZE, 28.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_GLOW_CRYSTAL,
+            (Vector2){37.0f * GAME_TILE_SIZE, 10.0f * GAME_TILE_SIZE});
+    addProp(game, GAME_PROP_GLOW_CRYSTAL,
+            (Vector2){43.0f * GAME_TILE_SIZE, 34.0f * GAME_TILE_SIZE});
 }
 
 static void generateDungeon(Game *game)
@@ -1176,13 +1200,26 @@ static void drawDungeonLighting(const Game *game)
 
     for (i = 0; i < game->propCount; ++i) {
         const GameProp *prop = &game->props[i];
-        if (prop->type != GAME_PROP_CAMPFIRE) continue;
 
-        DrawCircleGradient((int)prop->position.x,
-                           (int)prop->position.y,
-                           185.0f,
-                           (Color){160, 116, 72, 210},
-                           (Color){0, 0, 0, 0});
+        if (prop->type == GAME_PROP_CAMPFIRE) {
+            DrawCircleGradient((int)prop->position.x,
+                               (int)prop->position.y,
+                               185.0f,
+                               (Color){160, 116, 72, 210},
+                               (Color){0, 0, 0, 0});
+        } else if (prop->type == GAME_PROP_TORCH) {
+            DrawCircleGradient((int)prop->position.x,
+                               (int)prop->position.y - 22,
+                               145.0f,
+                               (Color){177, 115, 64, 190},
+                               (Color){0, 0, 0, 0});
+        } else if (prop->type == GAME_PROP_GLOW_CRYSTAL) {
+            DrawCircleGradient((int)prop->position.x,
+                               (int)prop->position.y - 8,
+                               155.0f,
+                               (Color){94, 151, 155, 175},
+                               (Color){0, 0, 0, 0});
+        }
     }
 
     for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
