@@ -1208,9 +1208,12 @@ static void drawDungeonLighting(const Game *game)
                                (Color){160, 116, 72, 210},
                                (Color){0, 0, 0, 0});
         } else if (prop->type == GAME_PROP_TORCH) {
+            const float flicker = 0.96f +
+                0.04f * sinf(game->worldTime * 17.0f +
+                             prop->position.x * 0.013f);
             DrawCircleGradient((int)prop->position.x,
                                (int)prop->position.y - 22,
-                               145.0f,
+                               145.0f * flicker,
                                (Color){177, 115, 64, 190},
                                (Color){0, 0, 0, 0});
         } else if (prop->type == GAME_PROP_GLOW_CRYSTAL) {
