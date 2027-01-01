@@ -1421,6 +1421,21 @@ static void drawGroundTile(const Game *game, int x, int y, uint8_t tile)
                  (Color){57, 60, 53, 190});
     }
 
+    if (game != NULL && game->inDungeon &&
+        game->dungeonType == DUNGEON_TYPE_FORTRESS && tile == TILE_WALL) {
+        const int jointX = (variation & 1u) != 0u ? 14 : 31;
+        const Color mortar = (Color){55, 57, 55, 210};
+        DrawLine(px + 2, py + 16, px + GAME_TILE_SIZE - 2, py + 16, mortar);
+        DrawLine(px + 2, py + 33, px + GAME_TILE_SIZE - 2, py + 33, mortar);
+        DrawLine(px + jointX, py + 3, px + jointX, py + 15, mortar);
+        DrawLine(px + (jointX == 14 ? 31 : 14), py + 17,
+                 px + (jointX == 14 ? 31 : 14), py + 32, mortar);
+        if (variation % 7u == 0u) {
+            DrawLine(px + 7, py + 7, px + 13, py + 9,
+                     (Color){42, 44, 43, 210});
+        }
+    }
+
     if (tile == TILE_WATER) {
         const int offset = (int)(variation % 9u);
         DrawLine(px + 7 + offset, py + 14,
