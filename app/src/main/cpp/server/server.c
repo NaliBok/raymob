@@ -735,7 +735,6 @@ static void updatePlayers(float deltaSeconds)
         }
     }
 
-    ++g_worldTick;
 }
 
 static void expireSleepingPlayers(uint64_t now)
@@ -896,6 +895,7 @@ int main(int argc, char **argv)
         if (activePlayerCount() > 0 &&
             now - g_lastSnapshot >= SERVER_SNAPSHOT_INTERVAL_MS) {
             g_lastSnapshot = now;
+            ++g_worldTick;
             broadcastSnapshots();
         }
 
