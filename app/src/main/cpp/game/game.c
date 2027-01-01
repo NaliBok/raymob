@@ -691,6 +691,153 @@ static bool collidesAt(const Game *game, Vector2 position)
     return collidesAtRadius(game, position, PLAYER_RADIUS);
 }
 
+static void buildDungeonDistanceField(
+    const Game *game, int distances[GAME_MAP_HEIGHT][GAME_MAP_WIDTH])
+{
+    static const int offsetX[4] = {1, -1, 0, 0};
+    static const int offsetY[4] = {0, 0, 1, -1};
+    int queue[GAME_MAP_WIDTH * GAME_MAP_HEIGHT];
+    int head = 0;
+    int tail = 0;
+    int x;
+    int y;
+    const int startX = (int)floorf(game->playerPosition.x /
+                                   (float)GAME_TILE_SIZE);
+    const int startY = (int)floorf(game->playerPosition.y /
+                                   (float)GAME_TILE_SIZE);
+    const int gateX = (int)floorf(game->dungeonGate.x /
+                                  (float)GAME_TILE_SIZE);
+    const int gateY = (int)floorf(game->dungeonGate.y /
+                                  (float)GAME_TILE_SIZE);
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) distances[y][x] = -1;
+    }
+
+    if (startX < 0 || startY < 0 ||
+        startX >= GAME_MAP_WIDTH || startY >= GAME_MAP_HEIGHT) {
+        return;
+    }
+
+    distances[startY][startX] = 0;
+    queue[tail++] = startY * GAME_MAP_WIDTH + startX;
+
+    while (head < tail) {
+        const int current = queue[head++];
+        const int currentX = current % GAME_MAP_WIDTH;
+        const int currentY = current / GAME_MAP_WIDTH;
+        int direction;
+
+        for (direction = 0; direction < 4; ++direction) {
+            const int nextX = currentX + offsetX[direction];
+            const int nextY = currentY + offsetY[direction];
+            int nextIndex;
+
+            if (nextX < 0 || nextY < 0 ||
+                nextX >= GAME_MAP_WIDTH || nextY >= GAME_MAP_HEIGHT) {
+                continue;
+            }
+            if (distances[nextY][nextX] >= 0 ||
+                game->tiles[nextY][nextX] == TILE_WALL ||
+                game->tiles[nextY][nextX] == TILE_WATER) {
+                continue;
+            }
+            if (!game->dungeonGateOpen &&
+                nextX == gateX && nextY == gateY) {
+                continue;
+            }
+            if (game->dungeonType == DUNGEON_TYPE_CRYPT &&
+                DungeonPuzzleMirrorAt(&game->dungeonPuzzle,
+                    (Vector2){
+                        ((float)nextX + 0.5f) * GAME_TILE_SIZE,
+                        ((float)nextY + 0.5f) * GAME_TILE_SIZE
+                    }, (float)GAME_TILE_SIZE, 0.0f) >= 0) {
+                continue;
+            }
+
+            distances[nextY][nextX] = distances[currentY][currentX] + 1;
+            nextIndex = nextY * GAME_MAP_WIDTH + nextX;
+            if (tail < GAME_MAP_WIDTH * GAME_MAP_HEIGHT) {
+                queue[tail++] = nextIndex;
+            }
+        }
+    }
+}
+
+static void moveEnemyAlongDungeonPath(
+    const Game *game, GameEnemy *enemy, int distances[GAME_MAP_HEIGHT][GAME_MAP_WIDTH],
+    float deltaTime)
+{
+    static const int offsetX[4] = {1, -1, 0, 0};
+    static const int offsetY[4] = {0, 0, 1, -1};
+    const int tileX = (int)floorf(enemy->position.x / (float)GAME_TILE_SIZE);
+    const int tileY = (int)floorf(enemy->position.y / (float)GAME_TILE_SIZE);
+    int bestX = -1;
+    int bestY = -1;
+    int bestDistance;
+    int direction;
+
+    if (tileX < 0 || tileY < 0 ||
+        tileX >= GAME_MAP_WIDTH || tileY >= GAME_MAP_HEIGHT) {
+        enemy->velocity = (Vector2){0.0f, 0.0f};
+        return;
+    }
+
+    bestDistance = distances[tileY][tileX];
+    if (bestDistance <= 0) {
+        enemy->velocity = (Vector2){0.0f, 0.0f};
+        return;
+    }
+
+    for (direction = 0; direction < 4; ++direction) {
+        const int nextX = tileX + offsetX[direction];
+        const int nextY = tileY + offsetY[direction];
+        if (nextX < 0 || nextY < 0 ||
+            nextX >= GAME_MAP_WIDTH || nextY >= GAME_MAP_HEIGHT) {
+            continue;
+        }
+        if (distances[nextY][nextX] >= 0 &&
+            distances[nextY][nextX] < bestDistance) {
+            bestDistance = distances[nextY][nextX];
+            bestX = nextX;
+            bestY = nextY;
+        }
+    }
+
+    if (bestX >= 0) {
+        const Vector2 target = {
+            ((float)bestX + 0.5f) * GAME_TILE_SIZE,
+            ((float)bestY + 0.5f) * GAME_TILE_SIZE
+        };
+        Vector2 directionVector = {
+            target.x - enemy->position.x,
+            target.y - enemy->position.y
+        };
+        const float length = sqrtf(directionVector.x * directionVector.x +
+                                   directionVector.y * directionVector.y);
+
+        if (length > 0.001f) {
+            const float speed = enemy->moveSpeed;
+            const float scale = fminf(1.0f, speed * deltaTime / length);
+            const Vector2 candidate = {
+                enemy->position.x + directionVector.x * scale,
+                enemy->position.y + directionVector.y * scale
+            };
+            directionVector.x /= length;
+            directionVector.y /= length;
+
+            if (!collidesAtRadius(game, candidate, enemy->radius)) {
+                enemy->position = candidate;
+                enemy->velocity = (Vector2){directionVector.x * speed,
+                                            directionVector.y * speed};
+                return;
+            }
+        }
+    }
+
+    enemy->velocity = (Vector2){0.0f, 0.0f};
+}
+
 static Vector2 readMovement(Game *game)
 {
     Vector2 movement = {0.0f, 0.0f};
@@ -1770,11 +1917,28 @@ void GameUpdate(Game *game, float deltaTime)
                      CharacterDefense(&game->character),
                      (float)CharacterAgility(&game->character));
 
-        for (i = 0; i < previousEnemyCount; ++i) {
-            GameEnemy *enemy = &game->combat.enemies[i];
-            if (enemy->alive && collidesAtRadius(game, enemy->position, enemy->radius)) {
-                enemy->position = enemyPrevious[i];
-                enemy->velocity = (Vector2){0.0f, 0.0f};
+        if (game->inDungeon) {
+            int dungeonDistances[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
+            buildDungeonDistanceField(game, dungeonDistances);
+
+            for (i = 0; i < previousEnemyCount; ++i) {
+                GameEnemy *enemy = &game->combat.enemies[i];
+                if (!enemy->alive) continue;
+
+                if (collidesAtRadius(game, enemy->position, enemy->radius)) {
+                    enemy->position = enemyPrevious[i];
+                    moveEnemyAlongDungeonPath(game, enemy, dungeonDistances,
+                                              deltaTime);
+                }
+            }
+        } else {
+            for (i = 0; i < previousEnemyCount; ++i) {
+                GameEnemy *enemy = &game->combat.enemies[i];
+                if (enemy->alive &&
+                    collidesAtRadius(game, enemy->position, enemy->radius)) {
+                    enemy->position = enemyPrevious[i];
+                    enemy->velocity = (Vector2){0.0f, 0.0f};
+                }
             }
         }
 
