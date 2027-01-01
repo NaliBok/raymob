@@ -50,8 +50,9 @@ Server sends:
 - `PONG|1` - keepalive reply.
 - `ERROR|reason` - rejected request.
 
-World snapshots are sent at 20 Hz. Player movement is advanced on the server from input and the client's current
-character movement speed, constrained to 80..320 world units per second. A disconnected player remains in
+World snapshots are sent at 20 Hz. Player movement is advanced on the server
+from input and the client's current character movement speed, constrained to
+80..320 world units per second. A disconnected player remains in
 the shared snapshot as sleeping for five minutes and can resume by reconnecting
 with the same sanitized player name. The simulation tick pauses while no
 players are connected.
