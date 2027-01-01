@@ -2151,6 +2151,10 @@ void GameUpdate(Game *game, float deltaTime)
     ensureLightingTarget(game);
     NetSessionUpdate(&game->network, deltaTime);
     updateNetworkPanel(game);
+    if (game->combat.playerHp <= 0.0f || game->networkPanelOpen ||
+        game->character.inventoryOpen) {
+        NetSessionSetInput(&game->network, 0, 0);
+    }
     game->worldTime += deltaTime;
     game->saveTimer += deltaTime;
 
@@ -2184,6 +2188,11 @@ void GameUpdate(Game *game, float deltaTime)
         (void)snprintf(game->networkStatus, sizeof(game->networkStatus), "%s",
             NetSessionLastError(&game->network)[0] != '\0' ?
             NetSessionLastError(&game->network) : "CONNECTION LOST");
+    } else if (!NetSessionIsConnected(&game->network) &&
+               strncmp(game->networkStatus, "CONNECTING", 10) == 0) {
+        (void)snprintf(game->networkStatus, sizeof(game->networkStatus), "%s",
+            NetSessionLastError(&game->network)[0] != '\0' ?
+            NetSessionLastError(&game->network) : "JOIN REQUEST FAILED");
     }
 
     game->userZoom = clampFloat(game->userZoom + GetMouseWheelMove() * 0.08f,
