@@ -768,7 +768,7 @@ static void ensureLightingTarget(Game *game)
     int width;
     int height;
 
-    if (game == NULL) return;
+    if (game == NULL || !game->inDungeon) return;
 
     width = GetScreenWidth();
     height = GetScreenHeight();
@@ -805,8 +805,17 @@ static void drawDungeonLighting(const Game *game)
     Rectangle destination;
     int i;
 
-    if (game == NULL || !game->inDungeon || !game->lightingReady ||
-        !IsRenderTextureValid(game->lightingTarget)) {
+    if (game == NULL || !game->inDungeon) return;
+
+    if (!game->lightingReady || !IsRenderTextureValid(game->lightingTarget)) {
+        BeginMode2D(game->camera);
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawCircleGradient((int)game->playerPosition.x,
+                           (int)game->playerPosition.y, 250.0f,
+                           (Color){105, 112, 93, 120},
+                           (Color){0, 0, 0, 0});
+        EndBlendMode();
+        EndMode2D();
         return;
     }
 
