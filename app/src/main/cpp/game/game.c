@@ -1633,9 +1633,15 @@ void GameUpdate(Game *game, float deltaTime)
                 const float hp = game->combat.playerHp;
                 const int kills = game->combat.kills;
                 const int gold = game->combat.gold;
-                CombatInitDungeon(&game->combat, (Vector2){
-                    25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
-                });
+                if (game->dungeonType == DUNGEON_TYPE_CAVE) {
+                    CombatInitCave(&game->combat, (Vector2){
+                        25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
+                    });
+                } else {
+                    CombatInitDungeon(&game->combat, (Vector2){
+                        25.0f * GAME_TILE_SIZE, 11.0f * GAME_TILE_SIZE
+                    });
+                }
                 game->combat.playerHp = hp;
                 game->combat.kills = kills;
                 game->combat.gold = gold;
