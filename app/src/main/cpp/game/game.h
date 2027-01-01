@@ -5,6 +5,7 @@
 #include "combat.h"
 #include "character.h"
 #include "chunk_world.h"
+#include "dungeon_puzzle.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -61,6 +62,7 @@ typedef struct Game {
     Vector2 dungeonLever;
     Vector2 dungeonPlate;
     bool dungeonGateOpen;
+    DungeonPuzzle dungeonPuzzle;
     CombatState combat;
     Character character;
 } Game;
