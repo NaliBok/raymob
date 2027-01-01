@@ -1,6 +1,5 @@
 #include "dungeon_puzzle.h"
 
-#include <math.h>
 #include <stddef.h>
 
 #define PUZZLE_EMITTER_X 21
@@ -10,11 +9,6 @@
 #define PUZZLE_MIRROR_X 25
 #define PUZZLE_MIRROR0_Y 11
 #define PUZZLE_MIRROR1_Y 14
-
-typedef struct PuzzleSegment {
-    Vector2 start;
-    Vector2 end;
-} PuzzleSegment;
 
 static Vector2 tileCenter(int x, int y, float tileSize)
 {
@@ -144,18 +138,22 @@ int DungeonPuzzleMirrorAt(const DungeonPuzzle *puzzle, Vector2 worldPosition,
                           float tileSize, float interactionRadius)
 {
     int i;
-    const float limit = interactionRadius * interactionRadius;
+    int nearest = -1;
+    float nearestDistance = interactionRadius * interactionRadius;
 
     if (puzzle == NULL || tileSize <= 0.0f || interactionRadius < 0.0f) {
         return -1;
     }
 
     for (i = 0; i < DUNGEON_PUZZLE_MIRRORS; ++i) {
-        if (distanceSquared(worldPosition, mirrorPosition(i, tileSize)) <= limit) {
-            return i;
+        const float distance = distanceSquared(
+            worldPosition, mirrorPosition(i, tileSize));
+        if (distance <= nearestDistance) {
+            nearestDistance = distance;
+            nearest = i;
         }
     }
-    return -1;
+    return nearest;
 }
 
 bool DungeonPuzzleRotateAt(DungeonPuzzle *puzzle, Vector2 worldPosition,
