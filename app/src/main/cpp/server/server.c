@@ -70,6 +70,14 @@ typedef struct Client {
 } Client;
 
 static volatile sig_atomic_t g_running = 1;
+
+#ifndef _WIN32
+static void signalHandler(int signalNumber)
+{
+    (void)signalNumber;
+    g_running = 0;
+}
+#endif
 static SavedPlayer g_players[SERVER_MAX_PLAYERS];
 static Client g_clients[SERVER_MAX_CLIENTS];
 static uint32_t g_worldSeed = 0x91E10DA5u;
@@ -245,16 +253,6 @@ static int activePlayerCount(void)
     return count;
 }
 
-static int savedPlayerCount(void)
-{
-    int count = 0;
-    int i;
-    for (i = 0; i < SERVER_MAX_PLAYERS; ++i) {
-        if (g_players[i].valid) ++count;
-    }
-    return count;
-}
-
 static int findSavedPlayerByName(const char *name)
 {
     int i;
@@ -306,15 +304,24 @@ static void resetClient(Client *client)
 static void queueClientLine(Client *client, const char *line)
 {
     size_t length;
+    size_t pending;
     if (client == NULL || line == NULL || !client->connected) return;
     length = strlen(line);
     if (length == 0 || length >= sizeof(client->output)) return;
 
-    /* Fresh snapshots supersede stale snapshots not yet sent. */
-    client->outputLength = 0;
-    client->outputOffset = 0;
-    memcpy(client->output, line, length);
-    client->outputLength = length;
+    pending = client->outputLength - client->outputOffset;
+    if (client->outputOffset > 0) {
+        memmove(client->output, client->output + client->outputOffset, pending);
+        client->outputLength = pending;
+        client->outputOffset = 0;
+    } else {
+        /* A snapshot that has not started sending can be safely replaced. */
+        client->outputLength = 0;
+        pending = 0;
+    }
+    if (pending + length >= sizeof(client->output)) return;
+    memcpy(client->output + pending, line, length);
+    client->outputLength = pending + length;
 }
 
 static int flushClientOutput(Client *client)
@@ -349,9 +356,7 @@ static void disconnectClient(int clientIndex, uint64_t now)
         client->playerSlot >= 0 &&
         client->playerSlot < SERVER_MAX_PLAYERS) {
         player = &g_players[client->playerSlot];
-        player->x = player->x;
-        player->y = player->y;
-        player->sleepingSince = now;
+            player->sleepingSince = now;
         printf("Player %s disconnected; retaining slot %d for five minutes.\n",
                player->name, player->id);
     }
@@ -556,7 +561,7 @@ static void processClientInput(int clientIndex, uint64_t now)
     }
 }
 
-static int createTcpListener(int port)
+static NbSocket createTcpListener(int port)
 {
     NbSocket socketValue;
     struct sockaddr_in address;
@@ -582,9 +587,9 @@ static int createTcpListener(int port)
         listen(socketValue, SERVER_MAX_CLIENTS) != 0 ||
         !socketSetNonBlocking(socketValue)) {
         nb_close(socketValue);
-        return 0;
+        return NB_INVALID_SOCKET;
     }
-    return (int)socketValue;
+    return socketValue;
 }
 
 static NbSocket createUdpDiscoverySocket(int port)
@@ -808,12 +813,12 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     SetConsoleCtrlHandler(consoleHandler, TRUE);
 #else
-    signal(SIGINT, SIG_DFL);
-    signal(SIGTERM, SIG_DFL);
+    signal(SIGINT, signalHandler);
+    signal(SIGTERM, signalHandler);
 #endif
 
-    listener = (NbSocket)createTcpListener(g_gamePort);
-    if (listener == 0 || listener == NB_INVALID_SOCKET) {
+    listener = createTcpListener(g_gamePort);
+    if (listener == NB_INVALID_SOCKET) {
         fprintf(stderr, "Could not listen on TCP port %d.\n", g_gamePort);
         shutdownSockets();
         return 1;
