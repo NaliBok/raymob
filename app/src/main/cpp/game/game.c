@@ -1774,7 +1774,27 @@ void GameUpdate(Game *game, float deltaTime)
 
         for (i = 0; i < GAME_MAX_PROJECTILES; ++i) {
             GameProjectile *projectile = &game->combat.projectiles[i];
-            if (projectile->active && collidesAtRadius(game, projectile->position, 3.0f)) {
+
+            if (!projectile->active) continue;
+
+            if (game->inDungeon &&
+                game->dungeonType == DUNGEON_TYPE_CRYPT &&
+                !projectile->hostile && !game->dungeonPuzzle.solved &&
+                DungeonPuzzleRotateAt(&game->dungeonPuzzle,
+                    projectile->position, (float)GAME_TILE_SIZE, 20.0f)) {
+                projectile->active = false;
+                if (game->combat.activeProjectiles > 0) {
+                    --game->combat.activeProjectiles;
+                }
+                if (game->dungeonPuzzle.solved) {
+                    game->dungeonGateOpen = true;
+                }
+                saveGame(game);
+                game->saveTimer = 0.0f;
+                continue;
+            }
+
+            if (collidesAtRadius(game, projectile->position, 3.0f)) {
                 projectile->active = false;
                 if (game->combat.activeProjectiles > 0) {
                     --game->combat.activeProjectiles;
