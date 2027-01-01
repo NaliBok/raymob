@@ -30,6 +30,9 @@ static void updateFog(Game *game);
 static void drawFogOverlay(const Game *game);
 static void ensureLightingTarget(Game *game);
 static void drawDungeonLighting(const Game *game);
+static void updateNetworkPanel(Game *game);
+static void drawNetworkPanel(const Game *game);
+static void drawRemotePlayer(const NetRemotePlayer *player);
 
 typedef struct RenderItem {
     float sortY;
@@ -977,6 +980,8 @@ static Vector2 readMovement(Game *game)
     int touchCount;
     int i;
 
+    if (game->networkPanelOpen) return movement;
+
     if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) movement.x -= 1.0f;
     if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) movement.x += 1.0f;
     if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) movement.y -= 1.0f;
@@ -1790,6 +1795,221 @@ static void drawWorld(const Game *game)
             else drawStump(prop);
         }
     }
+}
+
+static bool networkPointPressed(Rectangle area)
+{
+    int i;
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+        CheckCollisionPointRec(GetMousePosition(), area)) {
+        return true;
+    }
+
+    if (IsGestureDetected(GESTURE_TAP)) {
+        for (i = 0; i < GetTouchPointCount(); ++i) {
+            if (CheckCollisionPointRec(GetTouchPosition(i), area)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static void updateNetworkPanel(Game *game)
+{
+    const int width = GetScreenWidth();
+    const int height = GetScreenHeight();
+    const Rectangle toggle = {
+        (float)(width - 112), 12.0f, 100.0f, 34.0f
+    };
+    const int panelWidth = width < 380 ? width - 24 : 356;
+    const int panelX = (width - panelWidth) / 2;
+    const int panelY = height < 540 ? 54 : 70;
+    const Rectangle scanButton = {
+        (float)(panelX + 12), (float)(panelY + 66), 96.0f, 32.0f
+    };
+    const Rectangle disconnectButton = {
+        (float)(panelX + panelWidth - 116), (float)(panelY + 66),
+        104.0f, 32.0f
+    };
+    const int rowTop = panelY + 112;
+    const int rowHeight = 34;
+    int i;
+
+    if (IsKeyPressed(KEY_F2) || networkPointPressed(toggle)) {
+        game->networkPanelOpen = !game->networkPanelOpen;
+    }
+
+    if (!game->networkPanelOpen) return;
+
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        game->networkPanelOpen = false;
+        return;
+    }
+
+    if (!NetSessionIsConnected(&game->network)) {
+        int character;
+        size_t nameLength = strlen(game->networkPlayerName);
+
+        if (IsKeyPressed(KEY_BACKSPACE) && nameLength > 0) {
+            game->networkPlayerName[nameLength - 1] = '\0';
+        }
+        while ((character = GetCharPressed()) > 0) {
+            if (nameLength >= NET_SESSION_NAME_LENGTH) break;
+            if ((character >= 'a' && character <= 'z') ||
+                (character >= 'A' && character <= 'Z') ||
+                (character >= '0' && character <= '9') ||
+                character == '_') {
+                game->networkPlayerName[nameLength++] = (char)character;
+                game->networkPlayerName[nameLength] = '\0';
+            }
+        }
+
+        if (networkPointPressed(scanButton)) {
+            game->discoveredServerCount = NetDiscoverServers(
+                game->discoveredServers, NET_SESSION_MAX_PLAYERS,
+                27571, 650);
+            (void)snprintf(game->networkStatus, sizeof(game->networkStatus),
+                game->discoveredServerCount > 0 ?
+                "FOUND %d LOCAL SERVER(S)" : "NO LOCAL SERVERS FOUND",
+                game->discoveredServerCount);
+        }
+
+        for (i = 0; i < game->discoveredServerCount; ++i) {
+            const Rectangle row = {
+                (float)(panelX + 12),
+                (float)(rowTop + i * rowHeight),
+                (float)(panelWidth - 24),
+                (float)(rowHeight - 3)
+            };
+            if (networkPointPressed(row)) {
+                char error[128];
+                const NetDiscoveredServer *server =
+                    &game->discoveredServers[i];
+
+                if (NetSessionConnect(&game->network, server->address,
+                        server->port, game->networkPlayerName,
+                        error, sizeof(error))) {
+                    game->networkReadyApplied = false;
+                    game->networkAppliedTick = 0;
+                    (void)snprintf(game->networkStatus,
+                        sizeof(game->networkStatus), "CONNECTING TO %s",
+                        server->name);
+                } else {
+                    (void)snprintf(game->networkStatus,
+                        sizeof(game->networkStatus), "%s", error);
+                }
+                break;
+            }
+        }
+    } else if (networkPointPressed(disconnectButton)) {
+        NetSessionDisconnect(&game->network);
+        game->networkReadyApplied = false;
+        game->networkAppliedTick = 0;
+        (void)snprintf(game->networkStatus, sizeof(game->networkStatus),
+                       "DISCONNECTED");
+    }
+}
+
+static void drawNetworkPanel(const Game *game)
+{
+    const int width = GetScreenWidth();
+    const int height = GetScreenHeight();
+    const bool connected = NetSessionIsReady(&game->network);
+    const int playerCount = connected ? game->network.playerCount : 0;
+    const int panelWidth = width < 380 ? width - 24 : 356;
+    const int panelX = (width - panelWidth) / 2;
+    const int panelY = height < 540 ? 54 : 70;
+    const int panelHeight = game->networkPanelOpen ?
+        (connected ? 142 : 124 + game->discoveredServerCount * 34) : 0;
+    const int rowTop = panelY + 112;
+    const int rowHeight = 34;
+    int i;
+
+    DrawRectangle(width - 112, 12, 100, 34,
+                  connected ? (Color){45, 70, 56, 235} : COLOR_UI_DARK);
+    DrawRectangleLines(width - 112, 12, 100, 34, COLOR_UI_LINE);
+    DrawText(connected ? TextFormat("ONLINE %d/8", playerCount) : "LAN  F2",
+             width - 105, 22, 11, COLOR_UI);
+
+    if (!game->networkPanelOpen) return;
+
+    DrawRectangle(panelX, panelY, panelWidth, panelHeight, COLOR_UI_DARK);
+    DrawRectangleLines(panelX, panelY, panelWidth, panelHeight, COLOR_UI_LINE);
+    DrawText("LOCAL NETWORK", panelX + 12, panelY + 12, 15, COLOR_UI);
+
+    if (connected) {
+        DrawText(TextFormat("PLAYER ID %d  WORLD %u",
+                 game->network.playerId,
+                 (unsigned int)game->network.worldSeed),
+                 panelX + 12, panelY + 40, 11, COLOR_UI);
+        DrawRectangle((int)(panelX + panelWidth - 116),
+                      panelY + 66, 104, 32, (Color){58, 39, 35, 245});
+        DrawRectangleLines((int)(panelX + panelWidth - 116),
+                           panelY + 66, 104, 32, COLOR_UI_LINE);
+        DrawText("DISCONNECT", panelX + panelWidth - 108,
+                 panelY + 77, 10, COLOR_UI);
+    } else {
+        DrawText(TextFormat("NAME: %s", game->networkPlayerName),
+                 panelX + 12, panelY + 40, 11, COLOR_UI);
+        DrawText("TYPE TO CHANGE", panelX + 164, panelY + 40,
+                 9, (Color){146, 151, 139, 255});
+        DrawRectangle(panelX + 12, panelY + 66, 96, 32,
+                      (Color){42, 48, 42, 245});
+        DrawRectangleLines(panelX + 12, panelY + 66, 96, 32, COLOR_UI_LINE);
+        DrawText("SCAN", panelX + 43, panelY + 77, 11, COLOR_UI);
+
+        for (i = 0; i < game->discoveredServerCount; ++i) {
+            const NetDiscoveredServer *server = &game->discoveredServers[i];
+            const int y = rowTop + i * rowHeight;
+            DrawRectangle(panelX + 12, y, panelWidth - 24,
+                          rowHeight - 3, (Color){30, 35, 31, 240});
+            DrawRectangleLines(panelX + 12, y, panelWidth - 24,
+                               rowHeight - 3, COLOR_UI_LINE);
+            DrawText(TextFormat("%s  %s:%d  %d/%d",
+                     server->name, server->address, server->port,
+                     server->players, server->capacity),
+                     panelX + 18, y + 9, 10, COLOR_UI);
+        }
+    }
+
+    if (game->networkStatus[0] != '\0') {
+        DrawText(game->networkStatus, panelX + 12,
+                 panelY + panelHeight - 18, 9,
+                 (Color){171, 177, 164, 255});
+    } else if (!connected && game->discoveredServerCount == 0) {
+        DrawText("SCAN TO FIND A SERVER", panelX + 12,
+                 panelY + panelHeight - 18, 9,
+                 (Color){171, 177, 164, 255});
+    }
+}
+
+static void drawRemotePlayer(const NetRemotePlayer *player)
+{
+    const Color body = player->sleeping ?
+        (Color){91, 98, 91, 150} : (Color){137, 164, 160, 255};
+    const Color outline = player->sleeping ?
+        (Color){51, 58, 55, 150} : (Color){42, 54, 53, 255};
+
+    if (player == NULL) return;
+
+    DrawEllipse((int)player->x, (int)(player->y + 6.0f),
+                12.0f, 5.0f, (Color){0, 0, 0, 90});
+    DrawRectangle((int)(player->x - 7.0f), (int)(player->y - 12.0f),
+                  14, 17, body);
+    DrawRectangleLines((int)(player->x - 7.0f), (int)(player->y - 12.0f),
+                       14, 17, outline);
+    DrawCircle((int)player->x, (int)(player->y - 19.0f), 7.0f, body);
+    DrawCircleLines((int)player->x, (int)(player->y - 19.0f),
+                    7.0f, outline);
+    DrawLine((int)(player->x - 4.0f), (int)(player->y - 20.0f),
+             (int)(player->x + 4.0f), (int)(player->y - 20.0f),
+             outline);
+    DrawText(player->name,
+             (int)(player->x - (float)MeasureText(player->name, 10) * 0.5f),
+             (int)(player->y - 36.0f), 10,
+             player->sleeping ? (Color){144, 148, 139, 170} : COLOR_UI);
 }
 
 static void drawJoystick(const Game *game)
