@@ -25,6 +25,7 @@ typedef int NetSockLen;
 # include <netdb.h>
 # include <netinet/in.h>
 # include <netinet/tcp.h>
+# include <sys/select.h>
 # include <sys/socket.h>
 # include <sys/types.h>
 # include <unistd.h>
@@ -412,7 +413,7 @@ static int processLine(NetSession *session, char *line)
     if (strncmp(line, "SNAP|", 5) == 0) {
         return parseSnapshot(session, line);
     }
-    if (strncmp(line, "PONG|1", 6) == 0) return 1;
+    if (strcmp(line, "PONG|1") == 0) return 1;
     if (strncmp(line, "ERROR|", 6) == 0) {
         setSessionError(session, line + 6);
         return 0;
