@@ -83,8 +83,10 @@ typedef struct GameSaveData {
 
 #define GAME_SAVE_MAGIC 0x4E424738u
 #define SAVE_DUNGEON_GATE_OPEN (1 << 0)
-#define SAVE_DUNGEON_MIRROR_0  (1 << 1)
-#define SAVE_DUNGEON_MIRROR_1  (1 << 2)
+#define SAVE_DUNGEON_MIRROR_0_SHIFT 1
+#define SAVE_DUNGEON_MIRROR_1_SHIFT 2
+#define SAVE_DUNGEON_MIRROR_0 (1 << SAVE_DUNGEON_MIRROR_0_SHIFT)
+#define SAVE_DUNGEON_MIRROR_1 (1 << SAVE_DUNGEON_MIRROR_1_SHIFT)
 #define SAVE_DUNGEON_TYPE_SHIFT 3
 #define SAVE_DUNGEON_TYPE_MASK (3 << SAVE_DUNGEON_TYPE_SHIFT)
 
@@ -111,9 +113,9 @@ static void saveGame(const Game *game)
     data.dungeonFlags =
         (game->dungeonGateOpen ? SAVE_DUNGEON_GATE_OPEN : 0) |
         ((int)(game->dungeonPuzzle.mirrorState[0] & 1u) <<
-            (SAVE_DUNGEON_MIRROR_0 == 2 ? 1 : 1)) |
+            SAVE_DUNGEON_MIRROR_0_SHIFT) |
         ((int)(game->dungeonPuzzle.mirrorState[1] & 1u) <<
-            (SAVE_DUNGEON_MIRROR_1 == 4 ? 2 : 2)) |
+            SAVE_DUNGEON_MIRROR_1_SHIFT) |
         (((int)game->dungeonType << SAVE_DUNGEON_TYPE_SHIFT) &
             SAVE_DUNGEON_TYPE_MASK);
     data.worldSeed = game->worldSeed;
@@ -145,8 +147,10 @@ static void loadGame(Game *game)
                           data->worldSeed : 0x91E10DA5u;
         game->inDungeon = data->inDungeon != 0;
         game->dungeonGateOpen = (data->dungeonFlags & SAVE_DUNGEON_GATE_OPEN) != 0;
-        game->dungeonType = ((data->dungeonFlags & SAVE_DUNGEON_TYPE_MASK) >> SAVE_DUNGEON_TYPE_SHIFT) ==
-            DUNGEON_TYPE_CAVE ? DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
+        game->dungeonType =
+            ((data->dungeonFlags & SAVE_DUNGEON_TYPE_MASK) >>
+             SAVE_DUNGEON_TYPE_SHIFT) == DUNGEON_TYPE_CAVE ?
+                DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
         game->playerPosition = (Vector2){data->playerX, data->playerY};
 
         if (game->inDungeon) {
