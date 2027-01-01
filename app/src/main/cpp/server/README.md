@@ -40,7 +40,7 @@ bytes. The server accepts at most eight player slots.
 Client sends:
 
 - `HELLO|1|PlayerName` - join or resume a sleeping player by name.
-- `INPUT|1|sequence|dx|dy` - movement input, where dx/dy are clamped to -1..1.
+- `INPUT|1|sequence|dx|dy|speed` - movement input; dx/dy are clamped to -1..1 and speed is clamped by the server to 80..320 world units per second.
 - `PING|1` - keepalive.
 
 Server sends:
@@ -50,8 +50,8 @@ Server sends:
 - `PONG|1` - keepalive reply.
 - `ERROR|reason` - rejected request.
 
-World snapshots are sent at 20 Hz. Player movement is advanced on the server
-from input, at 190 world units per second. A disconnected player remains in
+World snapshots are sent at 20 Hz. Player movement is advanced on the server from input and the client's current
+character movement speed, constrained to 80..320 world units per second. A disconnected player remains in
 the shared snapshot as sleeping for five minutes and can resume by reconnecting
 with the same sanitized player name. The simulation tick pauses while no
 players are connected.
