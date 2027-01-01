@@ -25,7 +25,9 @@ typedef enum GamePropType {
     GAME_PROP_GATE,
     GAME_PROP_LEVER,
     GAME_PROP_PRESSURE_PLATE,
-    GAME_PROP_SPIKE_TRAP
+    GAME_PROP_SPIKE_TRAP,
+    GAME_PROP_TORCH,
+    GAME_PROP_GLOW_CRYSTAL
 } GamePropType;
 
 typedef struct GameProp {
