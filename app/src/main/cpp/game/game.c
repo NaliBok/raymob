@@ -318,6 +318,7 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
         type != GAME_PROP_REED && type != GAME_PROP_RUIN_PILLAR &&
         type != GAME_PROP_GATE && type != GAME_PROP_LEVER &&
         type != GAME_PROP_PRESSURE_PLATE && type != GAME_PROP_SPIKE_TRAP &&
+        type != GAME_PROP_TORCH && type != GAME_PROP_GLOW_CRYSTAL &&
         !propPositionAllowed(game, position)) return;
 
     prop = &game->props[game->propCount++];
@@ -333,6 +334,8 @@ static void addProp(Game *game, GamePropType type, Vector2 position)
                    type == GAME_PROP_LEVER ? 5.0f :
                    type == GAME_PROP_PRESSURE_PLATE ? 0.0f :
                    type == GAME_PROP_SPIKE_TRAP ? 0.0f :
+                   type == GAME_PROP_TORCH ? 0.0f :
+                   type == GAME_PROP_GLOW_CRYSTAL ? 0.0f :
                    type == GAME_PROP_REED ? 5.0f : 8.0f;
 }
 
@@ -690,7 +693,9 @@ static bool collidesAtRadius(const Game *game, Vector2 position, float radius)
         const float combinedRadius = radius + prop->radius;
         if (prop->type == GAME_PROP_GATE && game->dungeonGateOpen) continue;
         if (prop->type == GAME_PROP_PRESSURE_PLATE ||
-            prop->type == GAME_PROP_SPIKE_TRAP) continue;
+            prop->type == GAME_PROP_SPIKE_TRAP ||
+            prop->type == GAME_PROP_TORCH ||
+            prop->type == GAME_PROP_GLOW_CRYSTAL) continue;
         if (distanceSquared(position, prop->position) <
             combinedRadius * combinedRadius) {
             return true;
@@ -1352,6 +1357,58 @@ static void drawCampfire(const GameProp *prop, float time)
     DrawCircle((int)x, (int)(y - 8.0f), 2.5f, (Color){247, 215, 132, 255});
 }
 
+static void drawTorch(const GameProp *prop, float time)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+    const float flicker = 1.0f + sinf(time * 17.0f + x * 0.013f) * 0.14f;
+
+    DrawRectangle((int)(x - 6.0f), (int)(y - 18.0f), 12, 19,
+                  (Color){47, 49, 44, 255});
+    DrawRectangle((int)(x - 3.0f), (int)(y - 15.0f), 6, 14,
+                  (Color){105, 74, 47, 255});
+    DrawLine((int)x, (int)(y - 13.0f),
+             (int)x, (int)(y - 24.0f), (Color){125, 86, 51, 255});
+    DrawCircle((int)x, (int)(y - 25.0f), 6.0f * flicker,
+               (Color){176, 79, 39, 240});
+    DrawCircle((int)x, (int)(y - 27.0f), 3.5f * flicker,
+               (Color){227, 155, 69, 255});
+    DrawCircle((int)x, (int)(y - 28.0f), 1.7f,
+               (Color){246, 222, 151, 255});
+}
+
+static void drawGlowCrystal(const GameProp *prop)
+{
+    const float x = prop->position.x;
+    const float y = prop->position.y;
+    const Color shadow = (Color){31, 44, 44, 255};
+    const Color crystal = (Color){100, 143, 143, 255};
+    const Color highlight = (Color){175, 201, 188, 255};
+
+    DrawEllipse((int)x, (int)(y + 6.0f), 20.0f, 7.0f,
+                (Color){0, 0, 0, 85});
+    DrawTriangle(
+        (Vector2){x - 12.0f, y + 5.0f},
+        (Vector2){x - 4.0f, y - 25.0f},
+        (Vector2){x + 2.0f, y + 5.0f}, shadow);
+    DrawTriangle(
+        (Vector2){x - 9.0f, y + 3.0f},
+        (Vector2){x - 4.0f, y - 21.0f},
+        (Vector2){x, y + 3.0f}, crystal);
+    DrawTriangle(
+        (Vector2){x - 1.0f, y + 5.0f},
+        (Vector2){x + 7.0f, y - 32.0f},
+        (Vector2){x + 13.0f, y + 5.0f}, shadow);
+    DrawTriangle(
+        (Vector2){x + 2.0f, y + 3.0f},
+        (Vector2){x + 7.0f, y - 28.0f},
+        (Vector2){x + 10.0f, y + 3.0f}, crystal);
+    DrawLine((int)(x - 4.0f), (int)(y - 15.0f),
+             (int)(x - 2.0f), (int)(y - 4.0f), highlight);
+    DrawLine((int)(x + 7.0f), (int)(y - 22.0f),
+             (int)(x + 8.0f), (int)(y - 7.0f), highlight);
+}
+
 static void drawCaveEntrance(const GameProp *prop)
 {
     const float x = prop->position.x;
@@ -1585,6 +1642,8 @@ static void drawWorld(const Game *game)
             else if (prop->type == GAME_PROP_LEVER) drawLever(prop);
             else if (prop->type == GAME_PROP_PRESSURE_PLATE) drawPressurePlate(prop);
             else if (prop->type == GAME_PROP_SPIKE_TRAP) drawSpikeTrap(prop);
+            else if (prop->type == GAME_PROP_TORCH) drawTorch(prop, game->worldTime);
+            else if (prop->type == GAME_PROP_GLOW_CRYSTAL) drawGlowCrystal(prop);
             else drawStump(prop);
         }
     }
