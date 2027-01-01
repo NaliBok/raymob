@@ -75,13 +75,18 @@ typedef struct GameSaveData {
     int itemQuantity[CHARACTER_INVENTORY_SIZE];
     uint8_t itemPresent[CHARACTER_INVENTORY_SIZE];
     int inDungeon;
-    int dungeonFlags;
+    int dungeonFlags; /* gate: bit 0, mirror 0: bit 1, mirror 1: bit 2, type: bits 3-4 */
     uint32_t worldSeed;
     uint8_t fogExplored[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
     CombatState combat;
 } GameSaveData;
 
 #define GAME_SAVE_MAGIC 0x4E424738u
+#define SAVE_DUNGEON_GATE_OPEN (1 << 0)
+#define SAVE_DUNGEON_MIRROR_0  (1 << 1)
+#define SAVE_DUNGEON_MIRROR_1  (1 << 2)
+#define SAVE_DUNGEON_TYPE_SHIFT 3
+#define SAVE_DUNGEON_TYPE_MASK (3 << SAVE_DUNGEON_TYPE_SHIFT)
 
 static void saveGame(const Game *game)
 {
@@ -103,10 +108,14 @@ static void saveGame(const Game *game)
         data.itemPresent[i] = game->character.inventory[i].name != NULL ? 1u : 0u;
     }
     data.inDungeon = game->inDungeon ? 1 : 0;
-    data.dungeonFlags = (game->dungeonGateOpen ? 1 : 0) |
-        ((int)(game->dungeonPuzzle.mirrorState[0] & 1u) << 1) |
-        ((int)(game->dungeonPuzzle.mirrorState[1] & 1u) << 2) |
-        ((game->dungeonType == DUNGEON_TYPE_CAVE) ? 8 : 0);
+    data.dungeonFlags =
+        (game->dungeonGateOpen ? SAVE_DUNGEON_GATE_OPEN : 0) |
+        ((int)(game->dungeonPuzzle.mirrorState[0] & 1u) <<
+            (SAVE_DUNGEON_MIRROR_0 == 2 ? 1 : 1)) |
+        ((int)(game->dungeonPuzzle.mirrorState[1] & 1u) <<
+            (SAVE_DUNGEON_MIRROR_1 == 4 ? 2 : 2)) |
+        (((int)game->dungeonType << SAVE_DUNGEON_TYPE_SHIFT) &
+            SAVE_DUNGEON_TYPE_MASK);
     data.worldSeed = game->worldSeed;
     memcpy(data.fogExplored, game->fogExplored, sizeof(data.fogExplored));
     data.combat = game->combat;
@@ -135,9 +144,9 @@ static void loadGame(Game *game)
         game->worldSeed = data->worldSeed != 0u ?
                           data->worldSeed : 0x91E10DA5u;
         game->inDungeon = data->inDungeon != 0;
-        game->dungeonGateOpen = (data->dungeonFlags & 1) != 0;
-        game->dungeonType = (data->dungeonFlags & 8) != 0 ?
-                            DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
+        game->dungeonGateOpen = (data->dungeonFlags & SAVE_DUNGEON_GATE_OPEN) != 0;
+        game->dungeonType = ((data->dungeonFlags & SAVE_DUNGEON_TYPE_MASK) >> SAVE_DUNGEON_TYPE_SHIFT) ==
+            DUNGEON_TYPE_CAVE ? DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
         game->playerPosition = (Vector2){data->playerX, data->playerY};
 
         if (game->inDungeon) {
@@ -148,8 +157,8 @@ static void loadGame(Game *game)
             loadOutdoorWorld(game);
         }
         DungeonPuzzleSetState(&game->dungeonPuzzle,
-            (uint8_t)((data->dungeonFlags >> 1) & 1),
-            (uint8_t)((data->dungeonFlags >> 2) & 1));
+            (uint8_t)((data->dungeonFlags & SAVE_DUNGEON_MIRROR_0) != 0),
+            (uint8_t)((data->dungeonFlags & SAVE_DUNGEON_MIRROR_1) != 0));
         if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
 
         memcpy(game->fogExplored, data->fogExplored, sizeof(game->fogExplored));
