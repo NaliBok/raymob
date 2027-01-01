@@ -27,8 +27,11 @@ endif()
 
 if(NOT WIN32)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_executable(net_session_client_test net_session_client_test.c)
+    target_link_libraries(net_session_client_test PRIVATE nbapp_net_client)
+    target_compile_options(net_session_client_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
     enable_testing()
     add_test(NAME server_smoke_test
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/server_smoke_test.py
-                $<TARGET_FILE:nbapp_server>)
+                $<TARGET_FILE:nbapp_server> $<TARGET_FILE:net_session_client_test>)
 endif()
