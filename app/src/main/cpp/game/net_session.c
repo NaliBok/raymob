@@ -456,6 +456,7 @@ void NetSessionDisconnect(NetSession *session)
     session->inputSequence = 0;
     session->inputX = 0;
     session->inputY = 0;
+    session->moveSpeed = 190.0f;
     session->sendTimer = 0.0f;
 }
 
@@ -523,6 +524,7 @@ bool NetSessionConnect(NetSession *session, const char *host, int port,
     session->ready = 0;
     session->playerId = -1;
     session->inputSequence = 0;
+    session->moveSpeed = 190.0f;
     session->sendTimer = 0.0f;
     session->inputLength = 0;
     session->outputLength = 0;
@@ -555,12 +557,21 @@ void NetSessionSetInput(NetSession *session, int dx, int dy)
     session->inputY = dy < -1 ? -1 : dy > 1 ? 1 : dy;
 }
 
+void NetSessionSetMoveSpeed(NetSession *session, float moveSpeed)
+{
+    if (session == NULL || !isfinite(moveSpeed)) return;
+    if (moveSpeed < 80.0f) moveSpeed = 80.0f;
+    if (moveSpeed > 320.0f) moveSpeed = 320.0f;
+    session->moveSpeed = moveSpeed;
+}
+
 static int sendInput(NetSession *session)
 {
     char line[96];
     const int sequence = ++session->inputSequence;
-    const int length = snprintf(line, sizeof(line), "INPUT|%d|%d|%d|%d\n",
-        NET_PROTOCOL_VERSION, sequence, session->inputX, session->inputY);
+    const int length = snprintf(line, sizeof(line), "INPUT|%d|%d|%d|%d|%.2f\n",
+        NET_PROTOCOL_VERSION, sequence, session->inputX, session->inputY,
+        session->moveSpeed);
     if (length < 0 || (size_t)length >= sizeof(line)) return 0;
     return appendOutput(session, line) && flushOutput(session);
 }
