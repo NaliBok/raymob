@@ -62,6 +62,7 @@ typedef struct Client {
     int lastSequence;
     int inputX;
     int inputY;
+    float moveSpeed;
     uint64_t lastReceived;
     char input[SERVER_INPUT_CAPACITY];
     size_t inputLength;
@@ -202,6 +203,20 @@ static int parseInteger(const char *text, int *value)
         return 0;
     }
     *value = (int)parsed;
+    return 1;
+}
+
+static int parseFloatValue(const char *text, float *value)
+{
+    char *end = NULL;
+    float parsed;
+    if (text == NULL || text[0] == '\0' || value == NULL) return 0;
+    errno = 0;
+    parsed = strtof(text, &end);
+    if (errno != 0 || end == text || *end != '\0' || !isfinite(parsed)) {
+        return 0;
+    }
+    *value = parsed;
     return 1;
 }
 
@@ -451,6 +466,7 @@ static int attachPlayer(Client *client, const char *requestedName)
     client->lastSequence = 0;
     client->inputX = 0;
     client->inputY = 0;
+    client->moveSpeed = SERVER_MOVE_SPEED;
     client->lastReceived = monotonicMilliseconds();
     g_players[playerSlot].sleepingSince = 0;
 
@@ -488,6 +504,7 @@ static int parseInputLine(Client *client, char *line)
     int sequence;
     int dx;
     int dy;
+    float moveSpeed;
 
     while (count < 8) {
         fields[count++] = cursor;
@@ -509,16 +526,20 @@ static int parseInputLine(Client *client, char *line)
     if (!client->handshaken) return 0;
 
     if (strcmp(fields[0], "INPUT") == 0) {
-        if (count != 5 ||
+        if (count != 6 ||
             !parseInteger(fields[1], &version) ||
             version != SERVER_PROTOCOL_VERSION ||
             !parseInteger(fields[2], &sequence) ||
             !parseInteger(fields[3], &dx) ||
-            !parseInteger(fields[4], &dy)) return 0;
+            !parseInteger(fields[4], &dy) ||
+            !parseFloatValue(fields[5], &moveSpeed)) return 0;
         if (sequence <= client->lastSequence || sequence < 0) return 1;
         client->lastSequence = sequence;
         client->inputX = dx < -1 ? -1 : dx > 1 ? 1 : dx;
         client->inputY = dy < -1 ? -1 : dy > 1 ? 1 : dy;
+        if (moveSpeed < 80.0f) moveSpeed = 80.0f;
+        if (moveSpeed > 320.0f) moveSpeed = 320.0f;
+        client->moveSpeed = moveSpeed;
         return 1;
     }
 
@@ -749,8 +770,8 @@ static void updatePlayers(float deltaSeconds)
                 dx *= inverseLength;
                 dy *= inverseLength;
             }
-            player->x += dx * SERVER_MOVE_SPEED * deltaSeconds;
-            player->y += dy * SERVER_MOVE_SPEED * deltaSeconds;
+            player->x += dx * client->moveSpeed * deltaSeconds;
+            player->y += dy * client->moveSpeed * deltaSeconds;
         }
     }
 
