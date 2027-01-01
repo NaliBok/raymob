@@ -1708,7 +1708,10 @@ static void drawWorld(const Game *game)
     int maxX = (int)floorf((game->playerPosition.x + halfWidth) / GAME_TILE_SIZE) + 1;
     int minY = (int)floorf((game->playerPosition.y - halfHeight) / GAME_TILE_SIZE) - 1;
     int maxY = (int)floorf((game->playerPosition.y + halfHeight) / GAME_TILE_SIZE) + 1;
-    RenderItem items[GAME_MAX_PROPS + GAME_MAX_ENEMIES + 1];
+    RenderItem items[GAME_MAX_PROPS + GAME_MAX_ENEMIES +
+                     NET_SESSION_MAX_PLAYERS + 1];
+    const NetRemotePlayer *remotePlayers = NULL;
+    int remotePlayerCount = 0;
     int itemCount = 0;
     int x;
     int y;
@@ -1766,6 +1769,24 @@ static void drawWorld(const Game *game)
         ++itemCount;
     }
 
+    if (NetSessionIsReady(&game->network)) {
+        remotePlayers = NetSessionPlayers(&game->network, &remotePlayerCount);
+        for (i = 0; i < remotePlayerCount; ++i) {
+            const NetRemotePlayer *remote = &remotePlayers[i];
+            if (remote->id == game->network.playerId ||
+                remote->x < game->playerPosition.x - halfWidth - 64.0f ||
+                remote->x > game->playerPosition.x + halfWidth + 64.0f ||
+                remote->y < game->playerPosition.y - halfHeight - 64.0f ||
+                remote->y > game->playerPosition.y + halfHeight + 64.0f) {
+                continue;
+            }
+            items[itemCount].sortY = remote->y + 8.0f;
+            items[itemCount].index = i;
+            items[itemCount].kind = 3;
+            ++itemCount;
+        }
+    }
+
     items[itemCount].sortY = game->playerPosition.y + 8.0f;
     items[itemCount].index = -1;
     items[itemCount].kind = 1;
@@ -1778,6 +1799,8 @@ static void drawWorld(const Game *game)
             drawPlayer(game);
         } else if (items[i].kind == 2) {
             CombatDrawEnemy(&game->combat, items[i].index);
+        } else if (items[i].kind == 3 && remotePlayers != NULL) {
+            drawRemotePlayer(&remotePlayers[items[i].index]);
         } else {
             const GameProp *prop = &game->props[items[i].index];
             if (prop->type == GAME_PROP_TREE) drawTree(prop);
@@ -1987,12 +2010,15 @@ static void drawNetworkPanel(const Game *game)
 
 static void drawRemotePlayer(const NetRemotePlayer *player)
 {
-    const Color body = player->sleeping ?
-        (Color){91, 98, 91, 150} : (Color){137, 164, 160, 255};
-    const Color outline = player->sleeping ?
-        (Color){51, 58, 55, 150} : (Color){42, 54, 53, 255};
+    Color body;
+    Color outline;
 
     if (player == NULL) return;
+
+    body = player->sleeping ?
+        (Color){91, 98, 91, 150} : (Color){137, 164, 160, 255};
+    outline = player->sleeping ?
+        (Color){51, 58, 55, 150} : (Color){42, 54, 53, 255};
 
     DrawEllipse((int)player->x, (int)(player->y + 6.0f),
                 12.0f, 5.0f, (Color){0, 0, 0, 90});
