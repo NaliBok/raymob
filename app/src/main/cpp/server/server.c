@@ -406,7 +406,7 @@ static int attachPlayer(Client *client, const char *requestedName)
     playerSlot = findSavedPlayerByName(name);
 
     if (playerSlot >= 0) {
-        if (playerIsConnected(playerSlot)) return 0;
+        if (playerIsConnected(playerSlot)) return -1;
         if (monotonicMilliseconds() - g_players[playerSlot].sleepingSince >
             SERVER_SLEEP_TIMEOUT_MS) {
             memset(&g_players[playerSlot], 0, sizeof(g_players[playerSlot]));
@@ -415,7 +415,7 @@ static int attachPlayer(Client *client, const char *requestedName)
     }
 
     if (playerSlot < 0) playerSlot = findFreePlayerSlot();
-    if (playerSlot < 0) return 0;
+    if (playerSlot < 0) return -2;
 
     clientIndex = (int)(client - g_clients);
     if (clientIndex < 0 || clientIndex >= SERVER_MAX_CLIENTS) return 0;
@@ -554,9 +554,14 @@ static void processClientInput(int clientIndex, uint64_t now)
                 if (lineLength > 0 && line[lineLength - 1] == '\r') {
                     line[lineLength - 1] = '\0';
                 }
-                if (!parseInputLine(client, line)) {
-                    (void)queueErrorAndDisconnect(clientIndex, "BAD_REQUEST");
-                    return;
+                {
+                    const int parseResult = parseInputLine(client, line);
+                    if (parseResult <= 0) {
+                        const char *reason = parseResult == -2 ? "SERVER_FULL" :
+                            parseResult == -1 ? "NAME_IN_USE" : "BAD_REQUEST";
+                        (void)queueErrorAndDisconnect(clientIndex, reason);
+                        return;
+                    }
                 }
                 offset += lineLength + 1;
             }
