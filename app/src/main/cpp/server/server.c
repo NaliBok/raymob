@@ -324,15 +324,29 @@ static void appendClientLine(Client *client, const char *line)
 static void queueClientSnapshot(Client *client, const char *line)
 {
     size_t length;
+    size_t pending;
+    int controlPending = 0;
+
     if (client == NULL || line == NULL || !client->connected) return;
     length = strlen(line);
     if (length == 0 || length >= sizeof(client->output)) return;
 
-    if (client->outputOffset > 0) {
-        const size_t pending = client->outputLength - client->outputOffset;
-        memmove(client->output, client->output + client->outputOffset, pending);
-        client->outputLength = pending;
-        client->outputOffset = 0;
+    pending = client->outputLength - client->outputOffset;
+    if (pending > 0) {
+        const char *pendingData = client->output + client->outputOffset;
+        controlPending =
+            strncmp(pendingData, "WELCOME|", 8) == 0 ||
+            strncmp(pendingData, "PONG|", 5) == 0 ||
+            strncmp(pendingData, "ERROR|", 6) == 0;
+    }
+
+    if (client->outputOffset > 0 || controlPending) {
+        if (client->outputOffset > 0) {
+            memmove(client->output, client->output + client->outputOffset,
+                    pending);
+            client->outputLength = pending;
+            client->outputOffset = 0;
+        }
         if (pending + length >= sizeof(client->output)) return;
         memcpy(client->output + pending, line, length);
         client->outputLength = pending + length;
@@ -375,7 +389,7 @@ static void disconnectClient(int clientIndex, uint64_t now)
         client->playerSlot >= 0 &&
         client->playerSlot < SERVER_MAX_PLAYERS) {
         player = &g_players[client->playerSlot];
-            player->sleepingSince = now;
+        player->sleepingSince = now;
         printf("Player %s disconnected; retaining slot %d for five minutes.\n",
                player->name, player->id);
     }
@@ -580,6 +594,11 @@ static void processClientInput(int clientIndex, uint64_t now)
             return;
         }
         if (NB_WOULD_BLOCK(nb_last_error())) break;
+#ifndef _WIN32
+        if (nb_last_error() == EINTR) continue;
+#else
+        if (nb_last_error() == WSAEINTR) continue;
+#endif
         disconnectClient(clientIndex, now);
         return;
     }
