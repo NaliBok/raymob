@@ -1894,9 +1894,9 @@ static void updateNetworkPanel(Game *game)
 
         if (IsKeyPressed(KEY_BACKSPACE)) {
             if (game->networkHostActive && hostLength > 0) {
-                game->networkHost[hostLength - 1] = '\0';
+                game->networkHost[--hostLength] = '\0';
             } else if (!game->networkHostActive && nameLength > 0) {
-                game->networkPlayerName[nameLength - 1] = '\0';
+                game->networkPlayerName[--nameLength] = '\0';
             }
         }
 
