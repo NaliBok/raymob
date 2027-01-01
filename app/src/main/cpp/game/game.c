@@ -778,9 +778,9 @@ static void ensureLightingTarget(Game *game)
     width = (width + 1) / 2;
     height = (height + 1) / 2;
 
-    if (game->lightingReady && game->lightingWidth == width &&
+    if (game->lightingAttempted && game->lightingWidth == width &&
         game->lightingHeight == height &&
-        IsRenderTextureValid(game->lightingTarget)) {
+        (!game->lightingReady || IsRenderTextureValid(game->lightingTarget))) {
         return;
     }
 
@@ -790,8 +790,9 @@ static void ensureLightingTarget(Game *game)
 
     game->lightingTarget = LoadRenderTexture(width, height);
     game->lightingReady = IsRenderTextureValid(game->lightingTarget);
-    game->lightingWidth = game->lightingReady ? width : 0;
-    game->lightingHeight = game->lightingReady ? height : 0;
+    game->lightingAttempted = true;
+    game->lightingWidth = width;
+    game->lightingHeight = height;
 
     if (game->lightingReady) {
         SetTextureFilter(game->lightingTarget.texture, TEXTURE_FILTER_BILINEAR);
@@ -1636,6 +1637,7 @@ void GameShutdown(Game *game)
         UnloadRenderTexture(game->lightingTarget);
     }
     game->lightingReady = false;
+    game->lightingAttempted = false;
     game->lightingWidth = 0;
     game->lightingHeight = 0;
 }
