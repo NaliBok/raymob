@@ -5,12 +5,14 @@ on:
     paths:
       - "app/src/main/cpp/server/**"
       - "app/src/main/cpp/game/net_session.*"
+      - "app/src/main/cpp/game/net_session.*"
       - ".github/workflows/server.yml"
   push:
     branches:
       - action-roguelike-core
     paths:
       - "app/src/main/cpp/server/**"
+      - "app/src/main/cpp/game/net_session.*"
       - ".github/workflows/server.yml"
 
 jobs:
