@@ -18,6 +18,7 @@ typedef int NetSockLen;
 # define net_close closesocket
 # define net_error() WSAGetLastError()
 # define NET_WOULD_BLOCK(e) ((e) == WSAEWOULDBLOCK || (e) == WSAEINPROGRESS)
+# define NET_INTERRUPTED(e) ((e) == WSAEINTR)
 #else
 # include <arpa/inet.h>
 # include <fcntl.h>
@@ -33,10 +34,9 @@ typedef socklen_t NetSockLen;
 # define net_close close
 # define net_error() errno
 # define NET_WOULD_BLOCK(e) ((e) == EAGAIN || (e) == EWOULDBLOCK || (e) == EINPROGRESS)
+# define NET_INTERRUPTED(e) ((e) == EINTR)
 #endif
 
-#define NET_GAME_PORT 27570
-#define NET_DISCOVERY_PORT 27571
 #define NET_PROTOCOL_VERSION 1
 #define NET_MAX_LINE 512
 
@@ -231,6 +231,19 @@ static int parseUnsigned(const char *text, uint32_t *value)
     return 1;
 }
 
+static int parseUnsigned64(const char *text, uint64_t *value)
+{
+    char *end = NULL;
+    unsigned long long parsed;
+    if (text == NULL || text[0] == '\0' || value == NULL ||
+        text[0] == '-') return 0;
+    errno = 0;
+    parsed = strtoull(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0') return 0;
+    *value = (uint64_t)parsed;
+    return 1;
+}
+
 static int parseFloat(const char *text, float *value)
 {
     char *end = NULL;
@@ -258,6 +271,7 @@ static int splitFields(char *text, char delimiter, char **fields, int capacity)
         if (separator == NULL) break;
         *separator = '\0';
         cursor = separator + 1;
+        if (count == capacity && strchr(cursor, delimiter) != NULL) return -1;
     }
     return count;
 }
@@ -299,6 +313,7 @@ static int flushOutput(NetSession *session)
             session->outputOffset += (size_t)sent;
             continue;
         }
+        if (sent < 0 && NET_INTERRUPTED(net_error())) continue;
         if (sent < 0 && NET_WOULD_BLOCK(net_error())) return 1;
         return 0;
     }
@@ -326,6 +341,8 @@ static int parseWelcome(NetSession *session, char *line)
     }
     session->playerId = id;
     session->worldSeed = seed;
+    session->playerX = x;
+    session->playerY = y;
     session->ready = 1;
     return 1;
 }
@@ -336,11 +353,14 @@ static int parseSnapshot(NetSession *session, char *line)
     int version;
     int i;
     int count = 0;
+    uint64_t tick;
 
     if (splitFields(line, '|', fields, 4) != 4 ||
         strcmp(fields[0], "SNAP") != 0 ||
         !parseInteger(fields[1], &version) ||
-        version != NET_PROTOCOL_VERSION) return 0;
+        version != NET_PROTOCOL_VERSION ||
+        !parseUnsigned64(fields[2], &tick)) return 0;
+    session->worldTick = tick;
 
     if (fields[3][0] != '\0') {
         char *cursor = fields[3];
@@ -609,6 +629,7 @@ void NetSessionUpdate(NetSession *session, float deltaSeconds)
             closeSessionSocket(session);
             return;
         }
+        if (NET_INTERRUPTED(net_error())) continue;
         if (!NET_WOULD_BLOCK(net_error())) {
             setSessionError(session, "Network receive failed");
             closeSessionSocket(session);
@@ -660,7 +681,7 @@ void NetSessionClearError(NetSession *session)
 }
 
 int NetDiscoverServers(NetDiscoveredServer *servers, int capacity,
-                       int durationMilliseconds)
+                       int discoveryPort, int durationMilliseconds)
 {
     NetSocket socketValue;
     struct sockaddr_in localAddress;
@@ -672,7 +693,8 @@ int NetDiscoverServers(NetDiscoveredServer *servers, int capacity,
                                   durationMilliseconds);
     int serverCount = 0;
 
-    if (servers == NULL || capacity <= 0 || !ensureSocketStartup()) return 0;
+    if (servers == NULL || capacity <= 0 || discoveryPort < 1 ||
+        discoveryPort > 65535 || !ensureSocketStartup()) return 0;
 
     socketValue = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (socketValue == NET_INVALID_SOCKET) return 0;
@@ -701,7 +723,7 @@ int NetDiscoverServers(NetDiscoveredServer *servers, int capacity,
     memset(&broadcastAddress, 0, sizeof(broadcastAddress));
     broadcastAddress.sin_family = AF_INET;
     broadcastAddress.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-    broadcastAddress.sin_port = htons(NET_DISCOVERY_PORT);
+    broadcastAddress.sin_port = htons((unsigned short)discoveryPort);
     (void)sendto(socketValue, request, (int)(sizeof(request) - 1), 0,
         (struct sockaddr *)&broadcastAddress,
         (NetSockLen)sizeof(broadcastAddress));
