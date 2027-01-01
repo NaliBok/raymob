@@ -435,7 +435,7 @@ static void carveRoom(Game *game, int left, int top, int right, int bottom)
     }
 }
 
-static void generateDungeon(Game *game)
+static void generateCryptDungeon(Game *game)
 {
     int x;
     int y;
@@ -489,6 +489,151 @@ static void generateDungeon(Game *game)
         const int roomRight = randomRange(42, 44);
         carveRoom(game, 36, 7, roomRight, 14);
         for (x = 32; x <= 36; ++x) game->tiles[10][x] = TILE_STONE;
+    }
+}
+
+static void carveCaveEllipse(Game *game, float centerX, float centerY,
+                             float radiusX, float radiusY, uint8_t tile)
+{
+    int x;
+    int y;
+    const int left = (int)floorf(centerX - radiusX - 1.0f);
+    const int right = (int)ceilf(centerX + radiusX + 1.0f);
+    const int top = (int)floorf(centerY - radiusY - 1.0f);
+    const int bottom = (int)ceilf(centerY + radiusY + 1.0f);
+
+    for (y = top; y <= bottom; ++y) {
+        for (x = left; x <= right; ++x) {
+            uint32_t hash;
+            float nx;
+            float ny;
+            float edgeNoise;
+
+            if (x < 2 || y < 2 ||
+                x >= GAME_MAP_WIDTH - 2 || y >= GAME_MAP_HEIGHT - 2) {
+                continue;
+            }
+
+            nx = ((float)x + 0.5f - centerX) / radiusX;
+            ny = ((float)y + 0.5f - centerY) / radiusY;
+            hash = game->worldSeed ^ (uint32_t)(x * 73856093u) ^
+                   (uint32_t)(y * 19349663u);
+            edgeNoise = ((float)(hash & 255u) / 255.0f - 0.5f) * 0.12f;
+
+            if (nx * nx + ny * ny <= 1.0f + edgeNoise) {
+                game->tiles[y][x] = tile;
+            }
+        }
+    }
+}
+
+static void carveCaveTunnel(Game *game, float startX, float startY,
+                            float endX, float endY)
+{
+    const float dx = endX - startX;
+    const float dy = endY - startY;
+    const float length = fmaxf(fabsf(dx), fabsf(dy));
+    const int steps = (int)(length * 3.0f) + 1;
+    int i;
+
+    for (i = 0; i <= steps; ++i) {
+        const float t = (float)i / (float)steps;
+        const float curve = sinf(t * 3.14159265f * 2.0f) * 0.42f;
+        const float centerX = startX + dx * t - dy * curve;
+        const float centerY = startY + dy * t + dx * curve;
+        const float radius = 1.75f + sinf((float)i * 0.63f) * 0.32f;
+
+        carveCaveEllipse(game, centerX, centerY,
+                         radius, radius * 0.88f, TILE_STONE);
+    }
+}
+
+static void generateCaveDungeon(Game *game)
+{
+    uint8_t scratch[GAME_MAP_HEIGHT][GAME_MAP_WIDTH];
+    int x;
+    int y;
+    int iteration;
+
+    randomState = game->worldSeed ^ 0xC4A6E5B1u;
+    if (randomState == 0u) randomState = 0xC4A6E5B1u;
+
+    for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+        for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+            if (x < 2 || y < 2 ||
+                x >= GAME_MAP_WIDTH - 2 || y >= GAME_MAP_HEIGHT - 2) {
+                game->tiles[y][x] = TILE_WALL;
+            } else {
+                game->tiles[y][x] = randomRange(0, 99) < 46 ?
+                                    TILE_WALL : TILE_STONE;
+            }
+        }
+    }
+
+    /* Cellular smoothing creates connected, irregular rock boundaries. */
+    for (iteration = 0; iteration < 4; ++iteration) {
+        for (y = 0; y < GAME_MAP_HEIGHT; ++y) {
+            for (x = 0; x < GAME_MAP_WIDTH; ++x) {
+                int wallCount = 0;
+                int offsetX;
+                int offsetY;
+
+                if (x < 2 || y < 2 ||
+                    x >= GAME_MAP_WIDTH - 2 ||
+                    y >= GAME_MAP_HEIGHT - 2) {
+                    scratch[y][x] = TILE_WALL;
+                    continue;
+                }
+
+                for (offsetY = -1; offsetY <= 1; ++offsetY) {
+                    for (offsetX = -1; offsetX <= 1; ++offsetX) {
+                        if (offsetX == 0 && offsetY == 0) continue;
+                        if (game->tiles[y + offsetY][x + offsetX] == TILE_WALL) {
+                            ++wallCount;
+                        }
+                    }
+                }
+
+                scratch[y][x] = wallCount >= 5 ? TILE_WALL : TILE_STONE;
+            }
+        }
+        memcpy(game->tiles, scratch, sizeof(game->tiles));
+    }
+
+    /* Carve stable chambers and then join them with winding natural passages. */
+    carveCaveEllipse(game, 8.5f, 11.5f, 5.3f, 4.7f, TILE_STONE);
+    carveCaveEllipse(game, 24.0f, 11.5f, 9.0f, 6.4f, TILE_STONE);
+    carveCaveEllipse(game, 38.5f, 10.0f, 5.0f, 4.2f, TILE_STONE);
+    carveCaveEllipse(game, 9.5f, 31.0f, 6.0f, 6.0f, TILE_STONE);
+    carveCaveEllipse(game, 29.0f, 26.0f, 8.3f, 7.3f, TILE_STONE);
+    carveCaveEllipse(game, 40.0f, 34.0f, 6.2f, 6.2f, TILE_STONE);
+
+    carveCaveTunnel(game, 12.0f, 11.5f, 16.5f, 11.5f);
+    carveCaveTunnel(game, 31.0f, 12.0f, 35.0f, 10.5f);
+    carveCaveTunnel(game, 26.0f, 17.0f, 28.5f, 21.0f);
+    carveCaveTunnel(game, 34.5f, 29.0f, 38.0f, 32.0f);
+    carveCaveTunnel(game, 8.5f, 16.0f, 9.0f, 25.0f);
+    carveCaveTunnel(game, 15.0f, 30.0f, 21.0f, 29.0f);
+
+    /* A shallow underground pool leaves a walkable path around its banks. */
+    carveCaveEllipse(game, 29.0f, 26.5f, 4.5f, 3.5f, TILE_MUD);
+    carveCaveEllipse(game, 29.0f, 26.5f, 2.4f, 1.8f, TILE_WATER);
+
+    game->propCount = 0;
+    game->dungeonGate = (Vector2){0.0f, 0.0f};
+    game->dungeonLever = (Vector2){0.0f, 0.0f};
+    game->dungeonPlate = (Vector2){0.0f, 0.0f};
+    game->dungeonGateOpen = false;
+}
+
+static void generateDungeon(Game *game)
+{
+    if (game == NULL) return;
+
+    if (game->dungeonType == DUNGEON_TYPE_CAVE) {
+        generateCaveDungeon(game);
+    } else {
+        generateCryptDungeon(game);
     }
 }
 
