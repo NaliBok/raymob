@@ -22,6 +22,9 @@ typedef struct NetSession {
     int ready;
     int playerId;
     uint32_t worldSeed;
+    uint64_t worldTick;
+    float playerX;
+    float playerY;
     int inputSequence;
     int inputX;
     int inputY;
@@ -57,6 +60,6 @@ const char *NetSessionLastError(const NetSession *session);
 void NetSessionClearError(NetSession *session);
 
 int NetDiscoverServers(NetDiscoveredServer *servers, int capacity,
-                       int durationMilliseconds);
+                       int discoveryPort, int durationMilliseconds);
 
 #endif
