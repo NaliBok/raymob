@@ -1911,6 +1911,13 @@ static void updateNetworkPanel(Game *game)
                 const NetDiscoveredServer *server =
                     &game->discoveredServers[i];
 
+                if (game->inDungeon) {
+                    (void)snprintf(game->networkStatus,
+                        sizeof(game->networkStatus),
+                        "EXIT THE DUNGEON BEFORE CONNECTING");
+                    break;
+                }
+
                 if (NetSessionConnect(&game->network, server->address,
                         server->port, game->networkPlayerName,
                         error, sizeof(error))) {
@@ -2341,8 +2348,23 @@ void GameUpdate(Game *game, float deltaTime)
     game->playerVelocity.x = movement.x * CharacterMoveSpeed(&game->character);
     game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
     if (NetSessionIsReady(&game->network)) {
-        const int netX = movement.x > 0.35f ? 1 : movement.x < -0.35f ? -1 : 0;
-        const int netY = movement.y > 0.35f ? 1 : movement.y < -0.35f ? -1 : 0;
+        int netX = movement.x > 0.35f ? 1 : movement.x < -0.35f ? -1 : 0;
+        int netY = movement.y > 0.35f ? 1 : movement.y < -0.35f ? -1 : 0;
+        const float inputLookAhead = 10.0f;
+
+        /* The client checks the local terrain before asking the server to move. */
+        if (netX != 0 && collidesAtRadius(game, (Vector2){
+                game->playerPosition.x + (float)netX * inputLookAhead,
+                game->playerPosition.y
+            }, PLAYER_RADIUS)) {
+            netX = 0;
+        }
+        if (netY != 0 && collidesAtRadius(game, (Vector2){
+                game->playerPosition.x,
+                game->playerPosition.y + (float)netY * inputLookAhead
+            }, PLAYER_RADIUS)) {
+            netY = 0;
+        }
         NetSessionSetInput(&game->network, netX, netY);
     }
 
@@ -2501,7 +2523,7 @@ void GameUpdate(Game *game, float deltaTime)
         }
     }
 
-    if (NetSessionIsReady(&game->network) &&
+    if (NetSessionIsReady(&game->network) && !game->inDungeon &&
         game->network.worldTick > game->networkAppliedTick) {
         int remoteCount = 0;
         int remoteIndex;
