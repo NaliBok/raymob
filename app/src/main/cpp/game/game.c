@@ -105,7 +105,8 @@ static void saveGame(const Game *game)
     data.inDungeon = game->inDungeon ? 1 : 0;
     data.dungeonGateOpen = (game->dungeonGateOpen ? 1 : 0) |
         ((int)(game->dungeonPuzzle.mirrorState[0] & 1u) << 1) |
-        ((int)(game->dungeonPuzzle.mirrorState[1] & 1u) << 2);
+        ((int)(game->dungeonPuzzle.mirrorState[1] & 1u) << 2) |
+        ((game->dungeonType == DUNGEON_TYPE_CAVE) ? 8 : 0);
     data.worldSeed = game->worldSeed;
     memcpy(data.fogExplored, game->fogExplored, sizeof(data.fogExplored));
     data.combat = game->combat;
@@ -135,6 +136,8 @@ static void loadGame(Game *game)
                           data->worldSeed : 0x91E10DA5u;
         game->inDungeon = data->inDungeon != 0;
         game->dungeonGateOpen = (data->dungeonGateOpen & 1) != 0;
+        game->dungeonType = (data->dungeonGateOpen & 8) != 0 ?
+                            DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
         game->playerPosition = (Vector2){data->playerX, data->playerY};
 
         if (game->inDungeon) {
@@ -517,9 +520,9 @@ static bool collidesAtRadius(const Game *game, Vector2 position, float radius)
         }
     }
 
-    if (game->inDungeon && DungeonPuzzleMirrorAt(
-            &game->dungeonPuzzle, position, (float)GAME_TILE_SIZE,
-            radius + 10.0f) >= 0) {
+    if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
+        DungeonPuzzleMirrorAt(&game->dungeonPuzzle, position,
+            (float)GAME_TILE_SIZE, radius + 10.0f) >= 0) {
         return true;
     }
 
@@ -629,9 +632,10 @@ static bool interactPressed(const Game *game)
         if (!game->inDungeon) {
             return distanceSquared(worldPoint, game->caveEntrance) < 100.0f * 100.0f;
         }
-        return distanceSquared(worldPoint, game->dungeonLever) < 85.0f * 85.0f ||
-               DungeonPuzzleMirrorAt(&game->dungeonPuzzle, worldPoint,
-                   (float)GAME_TILE_SIZE, 78.0f) >= 0 ||
+        return (game->dungeonType == DUNGEON_TYPE_CRYPT &&
+                (distanceSquared(worldPoint, game->dungeonLever) < 85.0f * 85.0f ||
+                 DungeonPuzzleMirrorAt(&game->dungeonPuzzle, worldPoint,
+                     (float)GAME_TILE_SIZE, 78.0f) >= 0)) ||
                distanceSquared(worldPoint,
                    (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
                              11.0f * GAME_TILE_SIZE + 24.0f}) < 100.0f * 100.0f;
@@ -645,10 +649,11 @@ static bool interactPressed(const Game *game)
                 distanceSquared(worldPoint, game->caveEntrance) <
                 100.0f * 100.0f) return true;
             if (game->inDungeon &&
-                (distanceSquared(worldPoint, game->dungeonLever) <
-                 85.0f * 85.0f ||
-                 DungeonPuzzleMirrorAt(&game->dungeonPuzzle, worldPoint,
-                     (float)GAME_TILE_SIZE, 78.0f) >= 0 ||
+                ((game->dungeonType == DUNGEON_TYPE_CRYPT &&
+                  (distanceSquared(worldPoint, game->dungeonLever) <
+                   85.0f * 85.0f ||
+                   DungeonPuzzleMirrorAt(&game->dungeonPuzzle, worldPoint,
+                       (float)GAME_TILE_SIZE, 78.0f) >= 0)) ||
                  distanceSquared(worldPoint,
                     (Vector2){8.0f * GAME_TILE_SIZE + 24.0f,
                               11.0f * GAME_TILE_SIZE + 24.0f}) <
@@ -861,7 +866,8 @@ static void drawDungeonLighting(const Game *game)
                            (Color){0, 0, 0, 0});
     }
 
-    if (game->dungeonPuzzle.solved) {
+    if (game->dungeonType == DUNGEON_TYPE_CRYPT &&
+        game->dungeonPuzzle.solved) {
         const Vector2 receiver = {
             29.5f * GAME_TILE_SIZE, 14.5f * GAME_TILE_SIZE
         };
@@ -1157,7 +1163,7 @@ static void drawWorld(const Game *game)
         }
     }
 
-    if (game->inDungeon) {
+    if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT) {
         DungeonPuzzleDraw(&game->dungeonPuzzle, (float)GAME_TILE_SIZE);
     }
 
@@ -1254,7 +1260,8 @@ static void drawHud(const Game *game)
     const int tileY = (int)floorf(game->playerPosition.y / (float)GAME_TILE_SIZE);
     const uint8_t tile = game->inDungeon ? TILE_STONE :
                          WorldGetTile(&game->world, tileX, tileY);
-    const char *location = game->inDungeon ? "OLD CRYPT" :
+    const char *location = game->inDungeon ?
+        (game->dungeonType == DUNGEON_TYPE_CAVE ? "DEEP CAVES" : "OLD CRYPT") :
         tile == TILE_MUD || tile == TILE_WATER ? "LOW MARSH" :
         tile == TILE_SNOW ? "FROSTLAND" :
         tile == TILE_RUIN || tile == TILE_WALL ? "OLD RUINS" :
@@ -1274,6 +1281,8 @@ void GameInit(Game *game)
     game->userZoom = 1.0f;
     game->worldSeed = (uint32_t)(GetTime() * 1000000.0) ^ 0x91E10DA5u;
     if (game->worldSeed == 0u) game->worldSeed = 0x91E10DA5u;
+    game->dungeonType = game->worldSeed % 3u == 0u ?
+                        DUNGEON_TYPE_CAVE : DUNGEON_TYPE_CRYPT;
 
     game->playerPosition = (Vector2){
         24.0f * GAME_TILE_SIZE + GAME_TILE_SIZE * 0.5f,
@@ -1396,13 +1405,14 @@ void GameUpdate(Game *game, float deltaTime)
             11.0f * GAME_TILE_SIZE + 24.0f
         };
 
-        if (game->inDungeon && DungeonPuzzleRotateAt(
+        if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
+            DungeonPuzzleRotateAt(
                 &game->dungeonPuzzle, game->playerPosition,
                 (float)GAME_TILE_SIZE, 86.0f)) {
             if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
             saveGame(game);
             game->saveTimer = 0.0f;
-        } else if (game->inDungeon &&
+        } else if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
             distanceSquared(game->playerPosition, game->dungeonLever) <
             82.0f * 82.0f) {
             if (game->dungeonPuzzle.solved) game->dungeonGateOpen = true;
@@ -1456,7 +1466,7 @@ void GameUpdate(Game *game, float deltaTime)
     game->playerVelocity.x = movement.x * CharacterMoveSpeed(&game->character);
     game->playerVelocity.y = movement.y * CharacterMoveSpeed(&game->character);
 
-    if (game->inDungeon &&
+    if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 25.0f * 25.0f) {
         game->dungeonGateOpen = true;
     }
@@ -1599,14 +1609,14 @@ void GameDraw(const Game *game)
     EndMode2D();
 
     drawHud(game);
-    if (game->inDungeon && DungeonPuzzleMirrorAt(
-            &game->dungeonPuzzle, game->playerPosition,
+    if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
+        DungeonPuzzleMirrorAt(&game->dungeonPuzzle, game->playerPosition,
             (float)GAME_TILE_SIZE, 108.0f) >= 0) {
         DrawText("TAP / E: ROTATE MIRROR", 14, 58, 12, COLOR_UI);
-    } else if (game->inDungeon &&
+    } else if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
         distanceSquared(game->playerPosition, game->dungeonLever) < 120.0f * 120.0f) {
         DrawText("TAP / E: TOGGLE GATE", 14, 58, 12, COLOR_UI);
-    } else if (game->inDungeon &&
+    } else if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT &&
         distanceSquared(game->playerPosition, game->dungeonPlate) < 100.0f * 100.0f) {
         DrawText("STEP ON PLATE", 14, 58, 12, COLOR_UI);
     } else if (game->inDungeon) {
@@ -1614,7 +1624,7 @@ void GameDraw(const Game *game)
     } else {
         DrawText("TAP / E: ENTER CAVE", 14, 58, 12, COLOR_UI);
     }
-    if (game->inDungeon) {
+    if (game->inDungeon && game->dungeonType == DUNGEON_TYPE_CRYPT) {
         DrawText(game->dungeonPuzzle.solved ? "CRYSTAL LOCK: OPEN" :
                  "CRYSTAL LOCK: ALIGN MIRRORS", 14, 78, 11, COLOR_UI);
     }
