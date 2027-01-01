@@ -81,8 +81,9 @@ typedef struct Game {
     NetSession network;
     NetDiscoveredServer discoveredServers[NET_SESSION_MAX_PLAYERS];
     int discoveredServerCount;
+    char networkPlayerName[NET_SESSION_NAME_LENGTH + 1];
+    char networkStatus[128];
     bool networkPanelOpen;
-    bool networkJoinPending;
     bool networkReadyApplied;
     uint64_t networkAppliedTick;
     float networkScanCooldown;
