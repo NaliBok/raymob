@@ -39,7 +39,8 @@ typedef struct GameProp {
 
 typedef enum DungeonType {
     DUNGEON_TYPE_CRYPT = 0,
-    DUNGEON_TYPE_CAVE = 1
+    DUNGEON_TYPE_CAVE = 1,
+    DUNGEON_TYPE_FORTRESS = 2
 } DungeonType;
 
 typedef struct Game {
